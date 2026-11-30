@@ -188,6 +188,24 @@ describe('glyph.mjs', function() {
         });
     });
 
+    describe('composite glyph point limit', function() {
+        it('rejects a composite that flattens to more than 65535 points', function() {
+            const font = loadSync('./test/fonts/composite-fanout.ttf');
+            // Glyph 1 references a 65535-point glyph 400 times. Without a limit
+            // this exhausts the heap instead of returning or throwing.
+            const glyphA = font.charToGlyph('A');
+            assert.equal(glyphA.index, 1);
+            assert.throws(() => glyphA.getPath(), /Too many points in composite glyph 1/);
+        });
+
+        it('still renders a well-formed composite glyph', function() {
+            const font = loadSync('./test/fonts/composite-fanout.ttf');
+            const glyph = font.glyphs.get(4);
+            assert.ok(glyph.getPath() instanceof Path);
+            assert.equal(glyph.points.length, 6);
+        });
+    });
+
     describe('color glyph drawing/rendering', function() {
         it('draws and renders layers correctly', function() {
             let contextLogs = [];
