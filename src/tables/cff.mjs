@@ -71,6 +71,9 @@ function parseCFFIndex(data, start, conversionFn, version) {
     let endOffset;
     if (count !== 0) {
         const offsetSize = parse.getByte(data, start + countLength);
+        if (offsetSize < 1 || offsetSize > 4) {
+            throw new Error('CFF INDEX has an invalid offset size of ' + offsetSize + '.');
+        }
         objectOffset = start + ((count + 1) * offsetSize) + countLength;
         let pos = start + countLength + 1;
         for (let i = 0; i < count + 1; i += 1) {
@@ -104,6 +107,9 @@ function parseCFFIndexLowMemory(data, start, version) {
     let endOffset;
     if (count !== 0) {
         const offsetSize = parse.getByte(data, start + countLength);
+        if (offsetSize < 1 || offsetSize > 4) {
+            throw new Error('CFF INDEX has an invalid offset size of ' + offsetSize + '.');
+        }
         objectOffset = start + ((count + 1) * offsetSize) + countLength;
         let pos = start + countLength + 1;
         for (let i = 0; i < count + 1; i += 1) {

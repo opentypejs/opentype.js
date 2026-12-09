@@ -226,4 +226,20 @@ describe('tables/cff.mjs', function () {
             transformedPoints
         );
     });
+
+    describe('INDEX validation', function() {
+        // CFF2 header with an empty Top DICT, so the global subr INDEX starts at offset 5.
+        const parseCFF2WithGlobalSubrIndex = index => {
+            const font = { encoding: 'cmap_encoding', tables: {maxp: {version: 0.5, numGlyphs: 1}} };
+            cff.parse(unhex('02 00 05 0000 ' + index + ' 00 00 00 00'), 0, font, {});
+        };
+
+        it('rejects an offset size of 0', function() {
+            assert.throws(() => parseCFF2WithGlobalSubrIndex('FFFFFFFF 00'), /offset size/);
+        });
+
+        it('rejects an offset size above 4', function() {
+            assert.throws(() => parseCFF2WithGlobalSubrIndex('00000001 05'), /offset size/);
+        });
+    });
 });
