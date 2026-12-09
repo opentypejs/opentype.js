@@ -69,13 +69,15 @@ function parseCmapTableFormat4(cmap, p, data, start, offset) {
     const idDeltaParser = new parse.Parser(data, start + offset + 16 + segCount * 4);
     const idRangeOffsetParser = new parse.Parser(data, start + offset + 16 + segCount * 6);
     let glyphIndexOffset = start + offset + 16 + segCount * 8;
+    // Skip code points an earlier segment already mapped, so overlapping segments can't repeat work.
+    let previousEndCount = -1;
     for (let i = 0; i < segCount - 1; i += 1) {
         let glyphIndex;
         const endCount = endCountParser.parseUShort();
         const startCount = startCountParser.parseUShort();
         const idDelta = idDeltaParser.parseShort();
         const idRangeOffset = idRangeOffsetParser.parseUShort();
-        for (let c = startCount; c <= endCount; c += 1) {
+        for (let c = Math.max(startCount, previousEndCount + 1); c <= endCount; c += 1) {
             if (idRangeOffset !== 0) {
                 // The idRangeOffset is relative to the current position in the idRangeOffset array.
                 // Take the current offset in the idRangeOffset array.
@@ -96,6 +98,7 @@ function parseCmapTableFormat4(cmap, p, data, start, offset) {
 
             cmap.glyphIndexMap[c] = glyphIndex;
         }
+        previousEndCount = Math.max(previousEndCount, endCount);
     }
 }
 

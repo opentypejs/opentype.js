@@ -1,7 +1,7 @@
 import assert from 'assert';
 import { unhex } from '../testutil.mjs';
 import { Parser } from '../../src/parse.mjs';
-import { parseCmapTableFormat14, parseCmapTableFormat0, makeCmapTable } from '../../src/tables/cmap.mjs';
+import cmapTable, { parseCmapTableFormat14, parseCmapTableFormat0, makeCmapTable } from '../../src/tables/cmap.mjs';
 import { Font, Path, Glyph, parse } from '../../src/opentype.mjs';
 import { readFileSync } from 'fs';
 const loadSync = (url, opt) => parse(readFileSync(url), opt);
@@ -219,6 +219,38 @@ describe('tables/cmap.mjs', function() {
             assert.equal(t.segments.length, 2);
             assert.equal(t.segments[0].start, 0x1F600);
             assert.equal(t.segments[0].end, 0x1F602);
+        });
+    });
+
+    describe('format 4 segment overlap', function() {
+        // cmap header with one (3, 1) record at offset 12, then a format 4 sub-table whose segments
+        // [start, end, idDelta] all have idRangeOffset 0. The final 0xFFFF segment is added here.
+        const format4 = segments => {
+            const all = segments.concat([[0xFFFF, 0xFFFF, 1]]);
+            const n = all.length;
+            const view = new DataView(new ArrayBuffer(12 + 16 + n * 8));
+            view.setUint16(2, 1);
+            view.setUint16(4, 3);
+            view.setUint16(6, 1);
+            view.setUint32(8, 12);
+            view.setUint16(12, 4);
+            view.setUint16(18, n * 2);
+            all.forEach(([start, end, delta], i) => {
+                view.setUint16(26 + i * 2, end);
+                view.setUint16(28 + n * 2 + i * 2, start);
+                view.setInt16(28 + n * 4 + i * 2, delta);
+            });
+            return view;
+        };
+
+        it('lets the earlier segment win where segments overlap', function() {
+            const cmap = cmapTable.parse(format4([[0x41, 0x42, 1], [0x42, 0x43, 10]]), 0);
+            assert.deepEqual(cmap.glyphIndexMap, { 0x41: 0x42, 0x42: 0x43, 0x43: 0x4D });
+        });
+
+        it('maps each code point once however many segments overlap', function() {
+            const cmap = cmapTable.parse(format4(new Array(32766).fill([0, 0xFFFE, 0])), 0);
+            assert.equal(Object.keys(cmap.glyphIndexMap).length, 0xFFFF);
         });
     });
 });
