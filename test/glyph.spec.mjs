@@ -2,6 +2,11 @@ import assert  from 'assert';
 import { parse, Glyph, Path } from '../src/opentype.mjs';
 import { readFileSync } from 'fs';
 import { createMockObject } from './testutil.mjs';
+import {
+    u16, u32, i16, pad,
+    makeHead, makeHhea, makeMaxp, makeOS2, makeName, makeHmtx, makeCmap, makePost,
+    assembleFont,
+} from './font-generation-helpers.mjs';
 const loadSync = (url, opt) => parse(readFileSync(url), opt);
 
 const emojiFont = loadSync('./test/fonts/OpenMojiCOLRv0-subset.otf');
@@ -188,19 +193,71 @@ describe('glyph.mjs', function() {
         });
     });
 
-    describe('composite glyph point limit', function() {
+    describe('composite glyph limits', function() {
+        const header = numberOfContours => [...i16(numberOfContours), ...i16(0), ...i16(0), ...i16(100), ...i16(100)];
+        const emptyGlyph = () => header(0);
+        // One contour of numberOfPoints on-curve points at the same position, so the coordinates take no bytes.
+        const pointsGlyph = numberOfPoints => {
+            const bytes = [...header(1), ...u16(numberOfPoints - 1), ...u16(0)];
+            for (let left = numberOfPoints; left > 0; left -= 256) {
+                bytes.push(0x39, Math.min(left, 256) - 1);
+            }
+            return bytes;
+        };
+        // The triangle (0, 0) (100, 0) (0, 100).
+        const triangleGlyph = () => [...header(1), ...u16(2), ...u16(0), 1, 1, 1,
+            ...i16(0), ...i16(100), ...i16(-100), ...i16(0), ...i16(0), ...i16(100)];
+        // A composite glyph that places each of glyphIndices at offset (0, 0).
+        const compositeGlyph = glyphIndices => {
+            const bytes = header(-1);
+            glyphIndices.forEach((glyphIndex, i) => {
+                const moreComponents = i < glyphIndices.length - 1 ? 0x0020 : 0;
+                bytes.push(...u16(0x0002 | moreComponents), ...u16(glyphIndex), 0, 0);
+            });
+            return bytes;
+        };
+        const fontWithGlyphs = glyphs => {
+            const glyf = [];
+            const loca = [];
+            for (const glyph of glyphs) {
+                loca.push(...u32(glyf.length));
+                glyf.push(...pad([...glyph]));
+            }
+            loca.push(...u32(glyf.length));
+            return parse(assembleFont({
+                'head': makeHead({ indexToLocFormat: 1 }),
+                'hhea': makeHhea(glyphs.length),
+                'maxp': makeMaxp(glyphs.length),
+                'OS/2': makeOS2(),
+                'hmtx': makeHmtx(glyphs.length),
+                'cmap': makeCmap(0x0041),
+                'loca': loca,
+                'glyf': glyf,
+                'name': makeName('CompositeLimitTest'),
+                'post': makePost(),
+            }).buffer);
+        };
+
         it('rejects a composite that flattens to more than 65535 points', function() {
-            const font = loadSync('./test/fonts/composite-fanout.ttf');
-            // Glyph 1 references a 65535-point glyph 400 times. Without a limit
-            // this exhausts the heap instead of returning or throwing.
-            const glyphA = font.charToGlyph('A');
-            assert.equal(glyphA.index, 1);
-            assert.throws(() => glyphA.getPath(), /Too many points in composite glyph 1/);
+            // Glyph 1 refers to the 65535-point glyph 2 400 times.
+            const font = fontWithGlyphs([emptyGlyph(), compositeGlyph(new Array(400).fill(2)), pointsGlyph(65535)]);
+            assert.throws(() => font.glyphs.get(1).getPath(), /Too many points in composite glyph 1/);
+        });
+
+        it('rejects composite glyphs nested more than 100 levels deep', function() {
+            // Glyph i refers to glyph i + 1, and the last glyph is empty.
+            const glyphs = [emptyGlyph()];
+            for (let i = 1; i < 3000; i += 1) {
+                glyphs.push(compositeGlyph([i + 1]));
+            }
+            glyphs.push(emptyGlyph());
+            const font = fontWithGlyphs(glyphs);
+            assert.throws(() => font.glyphs.get(1).getPath(), /nested more than 100 levels/);
         });
 
         it('still renders a well-formed composite glyph', function() {
-            const font = loadSync('./test/fonts/composite-fanout.ttf');
-            const glyph = font.glyphs.get(4);
+            const font = fontWithGlyphs([emptyGlyph(), compositeGlyph([2, 2]), triangleGlyph()]);
+            const glyph = font.glyphs.get(1);
             assert.ok(glyph.getPath() instanceof Path);
             assert.equal(glyph.points.length, 6);
         });

@@ -269,6 +269,8 @@ function getPath(points) {
 // TrueType stores maxp.maxCompositePoints and composite point numbers as uint16,
 // so a well-formed composite glyph never has more than 0xFFFF points in total.
 const MAX_COMPOSITE_POINTS = 0xFFFF;
+// FreeType's limit on how deeply composite glyphs can refer to other composite glyphs.
+const MAX_COMPONENT_DEPTH = 100;
 
 function buildPath(glyphs, glyph) {
     if (glyph.isComposite) {
@@ -278,6 +280,10 @@ function buildPath(glyphs, glyph) {
         const resolving = _resolving.get(glyphs);
         resolving.add(glyph.index);
         try {
+            // `resolving` holds the chain of composite glyphs being resolved, so its size is the nesting depth.
+            if (resolving.size > MAX_COMPONENT_DEPTH) {
+                throw Error('Composite glyph ' + glyph.index + ' is nested more than ' + MAX_COMPONENT_DEPTH + ' levels deep');
+            }
             for (let j = 0; j < glyph.components.length; j += 1) {
                 const component = glyph.components[j];
                 if (resolving.has(component.glyphIndex)) {
