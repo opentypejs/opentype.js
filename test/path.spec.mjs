@@ -83,7 +83,7 @@ describe('path.mjs', function() {
         assert.equal(path.toPathData(3), expectedResult2);
     });
 
-    it('should separate a coordinate that rounds to negative zero', function() {
+    it('should separate a negative coordinate that rounds to zero', function() {
         const path = new Path();
         path.moveTo(0.15, 0.08);
         path.quadraticCurveTo(0.11, -0.004, 0.08, 0.06);
