@@ -68,7 +68,10 @@ const SUBSTITUTIONS = {
     63: chainingSubstitutionFormat3,
     41: ligatureSubstitutionFormat1,
     51: chainingSubstitutionFormat3,
-    53: chainingSubstitutionFormat3
+    52: chainingSubstitutionFormat3,
+    53: chainingSubstitutionFormat3,
+    61: chainingSubstitutionFormat3,
+    62: chainingSubstitutionFormat3
 };
 
 /**

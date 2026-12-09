@@ -177,4 +177,13 @@ describe('bidi.mjs', function() {
             });
         });
     });
+
+    describe('chaining context substitution with ccmp', function () {
+        it('substitutes the glyph at the lookup record sequence index', () => {
+            // In gsub-context.ttf, ccmp replaces b with b.alt (7) after e and a, before c.
+            const font = loadSync('./test/fonts/gsub-context.ttf');
+            assert.deepEqual(font.stringToGlyphIndexes('eabc'), [5, 1, 7, 3]);
+            assert.deepEqual(font.stringToGlyphIndexes('dabc'), [4, 1, 2, 3]);
+        });
+    });
 });
