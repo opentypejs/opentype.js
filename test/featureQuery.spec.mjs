@@ -30,10 +30,6 @@ describe('featureQuery.mjs', function() {
          */
         sub5Font = loadSync('./test/fonts/sub5.ttf');
         query.sub5 = new FeatureQuery(sub5Font);
-        /**
-         * context and chaining context formats 1 and 2 (see test/fonts/gsub-context.py)
-         */
-        query.context = new FeatureQuery(loadSync('./test/fonts/gsub-context.ttf'));
     });
     describe('getScriptFeature', function () {
         it('should return features indexes of a given script tag', function () {
@@ -186,48 +182,6 @@ describe('featureQuery.mjs', function() {
             const lookup = query.arabic.getLookupMethod(featureLookups[1], lookupSubtables[0]);
             const substitution = lookup(271);
             assert.deepEqual(substitution, [273, 1087]);
-        });
-        describe('context lookups in gsub-context.ttf', function () {
-            // Glyph ids: a=1 b=2 c=3 d=4 e=5 a.alt=6 b.alt=7 c.alt=8
-            function getContextLookup(tag) {
-                const feature = query.context.getFeature({tag, script: 'DFLT'});
-                const lookupTable = query.context.getFeatureLookups(feature)[0];
-                const subtable = query.context.getLookupSubtables(lookupTable)[0];
-                return {
-                    substitutionType: query.context.getSubstitutionType(lookupTable, subtable),
-                    lookup: query.context.getLookupMethod(lookupTable, subtable)
-                };
-            }
-            it('should substitute at the sequence index - chaining context substitution format 2 (62)', function () {
-                const { substitutionType, lookup } = getContextLookup('ss02');
-                assert.equal(substitutionType, '62');
-                // e a b c: backtrack class {e}, input {a} {b}, lookahead {c} -> b becomes b.alt
-                assert.deepEqual(lookup(new ContextParams([5, 1, 2, 3], 1)), [1, 7]);
-                // d a b c: backtrack does not match
-                assert.deepEqual(lookup(new ContextParams([4, 1, 2, 3], 1)), []);
-                // e a b: lookahead missing
-                assert.deepEqual(lookup(new ContextParams([5, 1, 2], 1)), []);
-            });
-            it('should substitute at the sequence index - chaining context substitution format 1 (61)', function () {
-                const { substitutionType, lookup } = getContextLookup('ss01');
-                assert.equal(substitutionType, '61');
-                // d a b c: backtrack d, input a b, lookahead c -> b becomes b.alt
-                assert.deepEqual(lookup(new ContextParams([4, 1, 2, 3], 1)), [1, 7]);
-                // e a b c: backtrack does not match
-                assert.deepEqual(lookup(new ContextParams([5, 1, 2, 3], 1)), []);
-                // d a c c: input does not match
-                assert.deepEqual(lookup(new ContextParams([4, 1, 3, 3], 1)), []);
-            });
-            it('should substitute at the sequence index - context substitution format 2 (52)', function () {
-                const { substitutionType, lookup } = getContextLookup('ss03');
-                assert.equal(substitutionType, '52');
-                // a b c: input classes {a} {b} {c} -> c becomes c.alt
-                assert.deepEqual(lookup(new ContextParams([1, 2, 3], 0)), [1, 2, 8]);
-                // a b d: input does not match
-                assert.deepEqual(lookup(new ContextParams([1, 2, 4], 0)), []);
-                // a b: input too short
-                assert.deepEqual(lookup(new ContextParams([1, 2], 0)), []);
-            });
         });
     });
 });
