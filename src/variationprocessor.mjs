@@ -220,18 +220,29 @@ export class VariationProcessor {
      */
     transformComponents(glyph, transformedPoints, coords, tuplePoints, header, factor) {
         let pointsIndex = 0;
-        for(let c = 0; c < glyph.components.length; c++) {
-            const component = glyph.components[c];
-            const componentGlyph = this.font.glyphs.get(component.glyphIndex);
-            const componentTransform = copyComponent(component);
-            const deltaIndex = tuplePoints.indexOf(c);
-            if(deltaIndex > -1) {
-                componentTransform.dx += Math.round(header.deltas[deltaIndex] * factor);
-                componentTransform.dy += Math.round(header.deltasY[deltaIndex] * factor);
+        // The composite glyphs being transformed. A component that refers back to one of them is skipped,
+        // as buildPath in glyf.mjs skips it when it collects the points.
+        this.transformingComposites = this.transformingComposites || new Set();
+        this.transformingComposites.add(glyph.index);
+        try {
+            for(let c = 0; c < glyph.components.length; c++) {
+                const component = glyph.components[c];
+                if (this.transformingComposites.has(component.glyphIndex)) {
+                    continue;
+                }
+                const componentGlyph = this.font.glyphs.get(component.glyphIndex);
+                const componentTransform = copyComponent(component);
+                const deltaIndex = tuplePoints.indexOf(c);
+                if(deltaIndex > -1) {
+                    componentTransform.dx += Math.round(header.deltas[deltaIndex] * factor);
+                    componentTransform.dy += Math.round(header.deltasY[deltaIndex] * factor);
+                }
+                const transformedComponentPoints = transformPoints(this.getTransform(componentGlyph, coords).points, componentTransform);
+                transformedPoints.splice(pointsIndex, transformedComponentPoints.length, ...transformedComponentPoints);
+                pointsIndex += componentGlyph.points.length;
             }
-            const transformedComponentPoints = transformPoints(this.getTransform(componentGlyph, coords).points, componentTransform);
-            transformedPoints.splice(pointsIndex, transformedComponentPoints.length, ...transformedComponentPoints);
-            pointsIndex += componentGlyph.points.length;
+        } finally {
+            this.transformingComposites.delete(glyph.index);
         }
     }
 
