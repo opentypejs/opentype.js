@@ -138,4 +138,31 @@ describe('tables/gpos.mjs', function() {
             ]
         });
     });
+
+    //// Lookup type 9 ////////////////////////////////////////////////////////
+    it('unwraps lookup9 ExtensionPos into the wrapped lookup type', function() {
+        const data = unhex('00010000 000A 000C 000E' +  // header
+            '0000' +                                   // ScriptTable - 0 scripts
+            '0000' +                                   // FeatureListTable - 0 features
+            '0001 0004' +                              // LookupListTable - 1 lookup table
+            '0009 0000 0001 0008' +                    // Lookup table - type 9, 1 subtable
+            '0001 0002 00000008' +                     // ExtensionPosFormat1 - wraps type 2 at offset 8
+            // https://docs.microsoft.com/en-us/typography/opentype/spec/gpos#example-4-pairposformat1-subtable
+            '0001 001E 0004 0001 0002 000E 0016   0001 0059 FFE2 FFEC 0001 0059 FFD8 FFE7   0001 0002 002D 0031');
+        const lookup = gpos.parse(data).lookups[0];
+        assert.equal(lookup.lookupType, 2);
+        assert.deepEqual(lookup.subtables[0], {
+            posFormat: 1,
+            coverage: {
+                format: 1,
+                glyphs: [0x2d, 0x31]
+            },
+            valueFormat1: 4,
+            valueFormat2: 1,
+            pairSets: [
+                [{ secondGlyph: 0x59, value1: { xAdvance: -30 }, value2: { xPlacement: -20 } }],
+                [{ secondGlyph: 0x59, value1: { xAdvance: -40 }, value2: { xPlacement: -25 } }]
+            ]
+        });
+    });
 });

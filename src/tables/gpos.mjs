@@ -82,7 +82,35 @@ subtableParsers[5] = function parseLookup5() { return { error: 'GPOS Lookup 5 no
 subtableParsers[6] = function parseLookup6() { return { error: 'GPOS Lookup 6 not supported' }; };
 subtableParsers[7] = function parseLookup7() { return { error: 'GPOS Lookup 7 not supported' }; };
 subtableParsers[8] = function parseLookup8() { return { error: 'GPOS Lookup 8 not supported' }; };
-subtableParsers[9] = function parseLookup9() { return { error: 'GPOS Lookup 9 not supported' }; };
+
+// https://docs.microsoft.com/en-us/typography/opentype/spec/gpos#lookup-type-9-extension-positioning
+subtableParsers[9] = function parseLookup9() {
+    const posFormat = this.parseUShort();
+    check.argument(posFormat === 1, 'GPOS Extension Positioning subtable format must be 1');
+    const extensionLookupType = this.parseUShort();
+    check.argument(extensionLookupType >= 1 && extensionLookupType <= 8, 'GPOS Extension Positioning lookup type ' + extensionLookupType + ' is invalid');
+    const extensionParser = new Parser(this.data, this.offset + this.parseULong());
+    return {
+        extensionLookupType: extensionLookupType,
+        extension: subtableParsers[extensionLookupType].call(extensionParser)
+    };
+};
+
+// Replace each Extension lookup by the lookup it wraps, so that consumers
+// such as the kerning code can select lookups by their real type.
+function unwrapExtensionLookups(lookups) {
+    for (let i = 0; i < lookups.length; i++) {
+        const lookup = lookups[i];
+        if (lookup.lookupType !== 9 || lookup.subtables.length === 0) continue;
+        const lookupType = lookup.subtables[0].extensionLookupType;
+        for (let j = 0; j < lookup.subtables.length; j++) {
+            check.argument(lookup.subtables[j].extensionLookupType === lookupType, 'GPOS Extension Positioning subtables of one lookup must have the same lookup type');
+            lookup.subtables[j] = lookup.subtables[j].extension;
+        }
+        lookup.lookupType = lookupType;
+    }
+    return lookups;
+}
 
 // https://docs.microsoft.com/en-us/typography/opentype/spec/gpos
 function parseGposTable(data, start) {
@@ -96,14 +124,14 @@ function parseGposTable(data, start) {
             version: tableVersion,
             scripts: p.parseScriptList(),
             features: p.parseFeatureList(),
-            lookups: p.parseLookupList(subtableParsers)
+            lookups: unwrapExtensionLookups(p.parseLookupList(subtableParsers))
         };
     } else {
         return {
             version: tableVersion,
             scripts: p.parseScriptList(),
             features: p.parseFeatureList(),
-            lookups: p.parseLookupList(subtableParsers),
+            lookups: unwrapExtensionLookups(p.parseLookupList(subtableParsers)),
             variations: p.parseFeatureVariationsList()
         };
     }
