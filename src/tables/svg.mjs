@@ -23,19 +23,28 @@ function parseSvgTable(data, offset) {
     const svgDocumentListOffset = data.byteOffset + offset + p.relativeOffset;
     const numEntries = p.parseUShort();
     const svgDocMap = new Map();
+    const records = [];
     for (let i = 0; i < numEntries; i++) {
-        const startGlyphID = p.parseUShort();
-        const endGlyphID = p.parseUShort();
-        const svgDocOffset = svgDocumentListOffset + p.parseOffset32();
-        const svgDocLength = p.parseULong();
+        records.push({
+            startGlyphID: p.parseUShort(),
+            endGlyphID: p.parseUShort(),
+            svgDocOffset: svgDocumentListOffset + p.parseOffset32(),
+            svgDocLength: p.parseULong(),
+        });
+    }
+    // Map each glyph ID once: overlapping records can't repeat work, so the total is at most 65536 glyph IDs.
+    records.sort((a, b) => a.startGlyphID - b.startGlyphID);
+    let previousEndGlyphID = -1;
+    for (const { startGlyphID, endGlyphID, svgDocOffset, svgDocLength } of records) {
         let svgDoc = svgDocMap.get(svgDocOffset);
         if (svgDoc === undefined) {
             svgDoc = new Uint8Array(buf, svgDocOffset, svgDocLength);
             svgDocMap.set(svgDocOffset, svgDoc);
         }
-        for (let i = startGlyphID; i <= endGlyphID; i++) {
+        for (let i = Math.max(startGlyphID, previousEndGlyphID + 1); i <= endGlyphID; i++) {
             svgTable.set(i, svgDoc);
         }
+        previousEndGlyphID = Math.max(previousEndGlyphID, endGlyphID);
     }
     return svgTable;
 }
@@ -45,7 +54,7 @@ function parseSvgTable(data, offset) {
  * @returns {opentype.Table}
  */
 function makeSvgTable(svgTable) {
-    const glyphIds = Array.from(svgTable.keys()).sort();
+    const glyphIds = Array.from(svgTable.keys()).sort((a, b) => a - b);
     const documentRecords = [];
     const documentBuffers = [];
     const documentOffsets = new Map();
