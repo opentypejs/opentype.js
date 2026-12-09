@@ -209,7 +209,8 @@ Glyph.prototype.getPath = function(x, y, fontSize, options, font) {
                 } else {
                     color = formatColor(color, options.colorFormat || 'rgba');
                 }
-                options = Object.assign({}, options, {fill: color});
+                // A layer is drawn as a plain outline, so a layer that is itself a color glyph can't recurse.
+                options = Object.assign({}, options, {fill: color, drawLayers: false});
                 p._layers.push(this.getPath.call(layer.glyph, x, y, fontSize, options, font));
             }
             return p;

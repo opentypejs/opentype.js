@@ -142,4 +142,22 @@ describe('layers.mjs', function() {
 
     });
 
+    it('draws a color glyph that lists itself as a layer', function() {
+        const glyph = new Glyph({index: 0, advanceWidth: 250, path: trianglePath});
+        const selfFont = new Font({
+            familyName: 'SelfLayer',
+            styleName: 'Regular',
+            unitsPerEm: 1000,
+            ascender: 800,
+            descender: -200,
+            glyphs: [glyph]
+        });
+        selfFont.palettes.add(['#ffaa00']);
+        selfFont.layers.add(0, {glyph, paletteIndex: 0});
+
+        const path = glyph.getPath(0, 0, 72, {drawLayers: true}, selfFont);
+        assert.equal(path._layers.length, 1);
+        assert.equal(path._layers[0]._layers, undefined);
+    });
+
 });
