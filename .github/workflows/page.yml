@@ -13,6 +13,8 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      PAGES_ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
     - uses: actions/checkout@v5
     - uses: actions/setup-node@v5
@@ -25,6 +27,9 @@ jobs:
     - uses: actions/configure-pages@v5
     - uses: actions/upload-pages-artifact@v3
       with:
+        name: ${{ env.PAGES_ARTIFACT_NAME }}
         path: docs
     - uses: actions/deploy-pages@v4
+      with:
+        artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
 
