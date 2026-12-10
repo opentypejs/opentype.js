@@ -24,12 +24,12 @@ jobs:
     - run: npm run build
     - run: npm run dist
     - run: mv dist docs
-    - uses: actions/configure-pages@v5
-    - uses: actions/upload-pages-artifact@v3
+    - uses: actions/configure-pages@v6
+    - uses: actions/upload-pages-artifact@v5
       with:
         name: ${{ env.PAGES_ARTIFACT_NAME }}
         path: docs
-    - uses: actions/deploy-pages@v4
+    - uses: actions/deploy-pages@v5
       with:
         artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
 
