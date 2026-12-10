@@ -1,5 +1,5 @@
 name: Publish package to npm
-run-name: npm - publish ${{ inputs.version }} to ${{ inputs.npmDistTag }}
+run-name: npm - ${{ inputs.dryRun && 'dry run for' || 'publish' }} ${{ inputs.version }} to ${{ inputs.npmDistTag }}
 
 on:
   workflow_dispatch:
