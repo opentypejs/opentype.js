@@ -167,7 +167,7 @@ function parseBuffer(buffer, opt={}) {
     // Instead we use DataViews where we can specify endianness.
     const data = new DataView(buffer, 0);
     let numTables;
-    let tableEntries = [];
+    let tableEntries;
     const signature = parse.getTag(data, 0);
     if (signature === String.fromCharCode(0, 1, 0, 0) || signature === 'true' || signature === 'typ1') {
         font.outlinesFormat = 'truetype';

@@ -156,7 +156,6 @@ Glyph.prototype.getPath = function(x, y, fontSize, options, font) {
 
     if(font && font.variation) {
         useGlyph = font.variation.getTransform(this, options.variation);
-        commands = useGlyph.path.commands;
     }
     
     if (options.hinting && font && font.hinting) {

@@ -150,7 +150,7 @@ function chainingSubstitutionFormat3(contextParams, subtable) {
             const lookupListIndex = lookupRecord.lookupListIndex;
             const lookupTable = this.getLookupByIndex(lookupListIndex);
             for (let s = 0; s < lookupTable.subtables.length; s++) {
-                let subtable = lookupTable.subtables[s];
+                const subtable = lookupTable.subtables[s];
                 let lookup;
                 let substitutionType = this.getSubstitutionType(lookupTable, subtable);
 
@@ -158,7 +158,6 @@ function chainingSubstitutionFormat3(contextParams, subtable) {
                     // This is an extension subtable, so lookup the target subtable
                     substitutionType = this.getSubstitutionType(subtable, subtable.extension);
                     lookup = this.getLookupMethod(subtable, subtable.extension);
-                    subtable = subtable.extension;
                 } else {
                     lookup = this.getLookupMethod(lookupTable, subtable);
                 }
@@ -274,7 +273,7 @@ function contextSubstitutionFormat3(contextParams, subtable) {
         const lookupListIndex = lookupRecord.lookupListIndex;
         const lookupTable = this.getLookupByIndex(lookupListIndex);
         for (let s = 0; s < lookupTable.subtables.length; s++) {
-            let subtable = lookupTable.subtables[s];
+            const subtable = lookupTable.subtables[s];
             let lookup;
             let substitutionType = this.getSubstitutionType(lookupTable, subtable);
 
@@ -282,7 +281,6 @@ function contextSubstitutionFormat3(contextParams, subtable) {
                 // This is an extension subtable, so lookup the target subtable
                 substitutionType = this.getSubstitutionType(subtable, subtable.extension);
                 lookup = this.getLookupMethod(subtable, subtable.extension);
-                subtable = subtable.extension;
             } else {
                 lookup = this.getLookupMethod(lookupTable, subtable);
             }
@@ -487,7 +485,7 @@ FeatureQuery.prototype.lookupFeature = function (query) {
         const lookupTable = lookups[l];
         const subtables = this.getLookupSubtables(lookupTable);
         for (let s = 0; s < subtables.length; s++) {
-            let subtable = subtables[s];
+            const subtable = subtables[s];
             let substType = this.getSubstitutionType(lookupTable, subtable);
             let lookup;
 
@@ -495,7 +493,6 @@ FeatureQuery.prototype.lookupFeature = function (query) {
                 // This is an extension subtable, so lookup the target subtable
                 substType = this.getSubstitutionType(subtable, subtable.extension);
                 lookup = this.getLookupMethod(subtable, subtable.extension);
-                subtable = subtable.extension;
             } else {
                 lookup = this.getLookupMethod(lookupTable, subtable);
             }

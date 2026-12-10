@@ -23,11 +23,8 @@ function arabicSentenceEndCheck(contextParams) {
             const nextIsWhitespace = isWhiteSpace(nextChar);
             if (!nextIsWhitespace) return true;
             if (nextIsWhitespace) {
-                let arabicCharAhead = false;
-                arabicCharAhead = (
-                    contextParams.lookahead.some(
-                        c => isArabicChar(c) || isTashkeelArabicChar(c)
-                    )
+                const arabicCharAhead = contextParams.lookahead.some(
+                    c => isArabicChar(c) || isTashkeelArabicChar(c)
                 );
                 if (!arabicCharAhead) return true;
             }
