@@ -65,22 +65,41 @@ function parseOpenTypeTableEntries(data, numTables) {
     return tableEntries;
 }
 
+// Upper bound on the memory allocated for the compressed tables of one WOFF file.
+const DEFAULT_MAX_DECOMPRESSED_SIZE = 128 * 1024 * 1024;
+
 /**
  * Parses WOFF table entries.
  * @param  {DataView}
  * @param  {Number}
  * @return {Object[]}
  */
-function parseWOFFTableEntries(data, numTables) {
+function parseWOFFTableEntries(data, numTables, maxDecompressedSize = DEFAULT_MAX_DECOMPRESSED_SIZE) {
     const tableEntries = [];
+    let decompressedSize = 0;
     let p = 44; // offset to the first table directory entry.
     for (let i = 0; i < numTables; i += 1) {
         const tag = parse.getTag(data, p);
         const offset = parse.getULong(data, p + 4);
         const compLength = parse.getULong(data, p + 8);
         const origLength = parse.getULong(data, p + 12);
+        // Validate lengths before allocating: zlib expands at most ~1032:1.
+        if (offset + compLength > data.byteLength) {
+            throw new Error('WOFF table ' + tag + ' extends past the end of the file');
+        }
+        if (compLength > origLength) {
+            throw new Error('WOFF table ' + tag + ' has a compressed length larger than its original length');
+        }
+        if (compLength < origLength && origLength > compLength * 1032) {
+            throw new Error('WOFF table ' + tag + ' declares a decompressed length its compressed data cannot produce');
+        }
         let compression;
         if (compLength < origLength) {
+            // A valid deflate stream can still expand ~1000:1, so also cap the total.
+            decompressedSize += origLength;
+            if (decompressedSize > maxDecompressedSize) {
+                throw new Error('WOFF tables decompress to more than ' + maxDecompressedSize + ' bytes (see the maxDecompressedSize option)');
+            }
             compression = 'WOFF';
         } else {
             compression = false;
@@ -129,6 +148,7 @@ function uncompressTable(data, tableEntry) {
  * Throws an error if the font could not be parsed.
  * @param  {ArrayBuffer}
  * @param  {Object} opt - options for parsing
+ * @param  {number} [opt.maxDecompressedSize] - limit in bytes on the decompressed size of a WOFF file (default 128 MB)
  * @return {opentype.Font}
  */
 function parseBuffer(buffer, opt={}) {
@@ -168,7 +188,7 @@ function parseBuffer(buffer, opt={}) {
         }
 
         numTables = parse.getUShort(data, 12);
-        tableEntries = parseWOFFTableEntries(data, numTables);
+        tableEntries = parseWOFFTableEntries(data, numTables, opt.maxDecompressedSize);
     } else if (signature === 'wOF2') {
         const issue = 'https://github.com/opentypejs/opentype.js/issues/183#issuecomment-1147228025';
         throw new Error('WOFF2 require an external decompressor library, see examples at: ' + issue);
