@@ -68,7 +68,6 @@ function parseCmapTableFormat4(cmap, p, data, start, offset) {
     const startCountParser = new parse.Parser(data, start + offset + 16 + segCount * 2);
     const idDeltaParser = new parse.Parser(data, start + offset + 16 + segCount * 4);
     const idRangeOffsetParser = new parse.Parser(data, start + offset + 16 + segCount * 6);
-    let glyphIndexOffset = start + offset + 16 + segCount * 8;
     for (let i = 0; i < segCount - 1; i += 1) {
         let glyphIndex;
         const endCount = endCountParser.parseUShort();
@@ -79,7 +78,7 @@ function parseCmapTableFormat4(cmap, p, data, start, offset) {
             if (idRangeOffset !== 0) {
                 // The idRangeOffset is relative to the current position in the idRangeOffset array.
                 // Take the current offset in the idRangeOffset array.
-                glyphIndexOffset = (idRangeOffsetParser.offset + idRangeOffsetParser.relativeOffset - 2);
+                let glyphIndexOffset = idRangeOffsetParser.offset + idRangeOffsetParser.relativeOffset - 2;
 
                 // Add the value of the idRangeOffset, which will move us into the glyphIndex array.
                 glyphIndexOffset += idRangeOffset;
@@ -169,7 +168,6 @@ function parseCmapTable(data, start) {
     // 
     cmap.numTables = parse.getUShort(data, start + 2);
     let format14Parser = null;
-    let format14offset = -1;
     let offset = -1;
     let platformId = null;
     let encodingId = null;
@@ -190,10 +188,9 @@ function parseCmapTable(data, start) {
                 break;
             }
         } else if (platformId === 0 && encodingId === 5) {
-            format14offset = parse.getULong(data, start + 4 + (i * 8) + 4);
+            const format14offset = parse.getULong(data, start + 4 + (i * 8) + 4);
             format14Parser = new parse.Parser(data, start + format14offset);
             if (format14Parser.parseUShort() !== 14) {
-                format14offset = -1;
                 format14Parser = null;
             } else if (offset > 0) {
                 // we already got the regular table, early break

@@ -1330,8 +1330,8 @@ function parseCFFTable(data, start, font, opt) {
     }
 
     if (header.formatMajor < 2) {
-        let charset = [];
-        let encoding = [];
+        let charset;
+        let encoding;
 
         if(topDict.charset === 0) {
             charset = cffISOAdobeStrings;
@@ -1383,14 +1383,8 @@ function parseCFFTable(data, start, font, opt) {
 function encodeString(s, strings) {
     let sid;
 
-    // Is the string in the CFF standard strings?
-    let i = cffStandardStrings.indexOf(s);
-    if (i >= 0) {
-        sid = i;
-    }
-
     // Is the string already in the string index?
-    i = strings.indexOf(s);
+    const i = strings.indexOf(s);
     if (i >= 0) {
         sid = i + cffStandardStrings.length;
     } else {

@@ -2005,8 +2005,7 @@ function EVEN(state) {
 // IF[] IF test
 // 0x58
 function IF(state) {
-    let test = state.stack.pop();
-    let ins;
+    const test = state.stack.pop();
 
     if (DEBUG) console.log(state.step, 'IF[]', test);
 
@@ -2015,7 +2014,7 @@ function IF(state) {
     if (!test) {
         skip(state, true);
 
-        if (DEBUG) console.log(state.step, ins === 0x1B ? 'ELSE[]' : 'EIF[]');
+        if (DEBUG) console.log(state.step, state.prog[state.ip] === 0x1B ? 'ELSE[]' : 'EIF[]');
     }
 }
 
