@@ -69,6 +69,7 @@ If you plan on improving or debugging opentype.js, you can:
 - Fork the [opentype.js](https://github.com/opentypejs/opentype.js) repo
 - clone your fork `git clone git://github.com/yourname/opentype.js.git`
 - move into the project `cd opentype.js`
+- if you use [nvm](https://github.com/nvm-sh/nvm), run `nvm install` to use the Node.js version in `.nvmrc`. Otherwise, use Node.js 22.12 or newer.
 - install needed dependencies with `npm install`
 - make your changes
     - **option A:** for a simple build, use `npm run build`

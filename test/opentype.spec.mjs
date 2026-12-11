@@ -78,6 +78,43 @@ describe('opentype.mjs', function() {
         }
     });
 
+    describe('WOFF table directory validation', function() {
+        // A minimal WOFF with a single 'head' table entry and two bytes of table data.
+        function makeWoff({ offset = 64, compLength = 2, origLength = 2 }) {
+            const view = new DataView(new ArrayBuffer(66));
+            view.setUint32(0, 0x774F4646); // 'wOFF'
+            view.setUint32(4, 0x00010000); // TrueType flavor
+            view.setUint32(8, 66); // length
+            view.setUint16(12, 1); // numTables
+            view.setUint32(44, 0x68656164); // 'head'
+            view.setUint32(48, offset);
+            view.setUint32(52, compLength);
+            view.setUint32(56, origLength);
+            view.setUint16(64, 0x789C); // zlib header
+            return view.buffer;
+        }
+
+        it('rejects a compressed table that declares an impossible decompressed length', function() {
+            // Before the fix this allocated a 3 GB buffer and only then failed to inflate.
+            assert.throws(() => parse(makeWoff({ origLength: 3000000000 })), /WOFF table head declares a decompressed length/);
+        });
+
+        it('rejects a table whose data extends past the end of the file', function() {
+            assert.throws(() => parse(makeWoff({ offset: 64, compLength: 100, origLength: 100 })), /WOFF table head extends past the end of the file/);
+            assert.throws(() => parse(makeWoff({ offset: 0xFFFFFFF0 })), /WOFF table head extends past the end of the file/);
+        });
+
+        it('rejects compressed tables that exceed the maxDecompressedSize option', function() {
+            // 2 bytes declaring 2000 is within the zlib ratio, so only the cap can reject it.
+            assert.throws(() => parse(makeWoff({ origLength: 2000 }), { maxDecompressedSize: 1000 }), /WOFF tables decompress to more than 1000 bytes/);
+            assert.throws(() => parse(makeWoff({ origLength: 2000 })), e => !/decompress to more than/.test(e.message));
+        });
+
+        it('rejects a table whose compressed length is larger than its original length', function() {
+            assert.throws(() => parse(makeWoff({ compLength: 2, origLength: 1 })), /WOFF table head has a compressed length larger/);
+        });
+    });
+
     it('throws an error when advanceWidth is not set', function() {
         const notdefGlyph = new Glyph({
             name: '.notdef',
