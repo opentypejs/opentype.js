@@ -272,7 +272,7 @@ function mergeSegments(segments) {
 // The Format 4 length field is a USHORT, capping the subtable at 65535 bytes.
 // Each segment contributes 8 bytes (one entry in each of the four parallel arrays),
 // plus the 14-byte header and the 2-byte reservedPad, leaving room for at most
-// floor((65535 - 16) / 8) = 8189 segments before overflow.
+// floor((65535 - 16) / 8) = 8189 segments including the mandatory terminator.
 const CMAP4_MAX_SEGMENTS = 8189;
 
 // Make cmap table, format 4 by default, 12 if needed only
@@ -322,7 +322,7 @@ function makeCmapTable(glyphs) {
     for (let i = 0; i < mergedSegments.length; i++)
         if(mergedSegments[i].start <= 0xFFFF)
             bmpSegmentCount++;
-    const cmap4Overflows = bmpSegmentCount > CMAP4_MAX_SEGMENTS;
+    const cmap4Overflows = bmpSegmentCount + 1 > CMAP4_MAX_SEGMENTS;
     isPlan0Only = isPlan0Only && !cmap4Overflows;
 
     // Fill in missing values in CMAP table
