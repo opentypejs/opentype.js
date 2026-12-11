@@ -57,6 +57,27 @@ describe('opentype.mjs', function() {
         assert.equal(aGlyph.path.commands.length, 14);
     });
 
+    it('applies GPOS kerning from Extension lookups', function() {
+        // The kern feature of IBM Plex Sans only uses lookup type 9 (Extension Positioning).
+        const font = loadSync('./test/fonts/IBMPlexSansVar-Roman.woff');
+        const A = font.charToGlyph('A');
+        const V = font.charToGlyph('V');
+        assert.equal(font.getKerningValue(A, V), -41);
+        assert.equal(font.getKerningValue(font.charToGlyph('T'), font.charToGlyph('o')), -65);
+        assert.equal(font.getAdvanceWidth('AV', 1000, { kerning: true }) - font.getAdvanceWidth('AV', 1000, { kerning: false }), -41);
+    });
+
+    it('unwraps GPOS Extension lookups that wrap other lookup types', function() {
+        // All four GPOS lookups of this font are Extension lookups.
+        const lookups = loadSync('./test/fonts/TestTracking3.ttf').tables.gpos.lookups;
+        assert.deepEqual(lookups.map(lookup => lookup.lookupType), [8, 1, 1, 1]);
+        for (const lookup of lookups.slice(1)) {
+            for (const subtable of lookup.subtables) {
+                assert.ok(subtable.coverage);
+            }
+        }
+    });
+
     describe('WOFF table directory validation', function() {
         // A minimal WOFF with a single 'head' table entry and two bytes of table data.
         function makeWoff({ offset = 64, compLength = 2, origLength = 2 }) {
