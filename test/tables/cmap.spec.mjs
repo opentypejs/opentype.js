@@ -1,7 +1,7 @@
 import assert from 'assert';
 import { unhex } from '../testutil.mjs';
 import { Parser } from '../../src/parse.mjs';
-import cmapTable, { parseCmapTableFormat14, parseCmapTableFormat0, makeCmapTable } from '../../src/tables/cmap.mjs';
+import cmap, { parseCmapTableFormat14, parseCmapTableFormat0, makeCmapTable } from '../../src/tables/cmap.mjs';
 import { Font, Path, Glyph, parse } from '../../src/opentype.mjs';
 import { readFileSync } from 'fs';
 const loadSync = (url, opt) => parse(readFileSync(url), opt);
@@ -94,13 +94,13 @@ describe('tables/cmap.mjs', function() {
         };
 
         it('lets the earlier segment win where segments overlap', function() {
-            const cmap = cmapTable.parse(format4([[0x41, 0x42, 1], [0x42, 0x43, 10]]), 0);
-            assert.deepEqual(cmap.glyphIndexMap, { 0x41: 0x42, 0x42: 0x43, 0x43: 0x4D });
+            const parsed = cmap.parse(format4([[0x41, 0x42, 1], [0x42, 0x43, 10]]), 0);
+            assert.deepEqual(parsed.glyphIndexMap, { 0x41: 0x42, 0x42: 0x43, 0x43: 0x4D });
         });
 
         it('maps each code point once however many segments overlap', function() {
-            const cmap = cmapTable.parse(format4(new Array(32766).fill([0, 0xFFFE, 0])), 0);
-            assert.equal(Object.keys(cmap.glyphIndexMap).length, 0xFFFF);
+            const parsed = cmap.parse(format4(new Array(32766).fill([0, 0xFFFE, 0])), 0);
+            assert.equal(Object.keys(parsed.glyphIndexMap).length, 0xFFFF);
         });
     });
 
