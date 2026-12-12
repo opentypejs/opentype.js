@@ -1,8 +1,8 @@
 import assert from 'assert';
-import { makeCmap, u16, u32 } from '../font-generation-helpers.mjs';
+import { assembleFont, makeCmap, u16, u32 } from '../font-generation-helpers.mjs';
 import { unhex } from '../testutil.mjs';
 import { Parser } from '../../src/parse.mjs';
-import cmap, { parseCmapTableFormat14, parseCmapTableFormat0, makeCmapTable } from '../../src/tables/cmap.mjs';
+import cmap, { parseCmapTableFormat14, makeCmapTable } from '../../src/tables/cmap.mjs';
 import { Font, Path, Glyph, parse } from '../../src/opentype.mjs';
 import { readFileSync } from 'fs';
 const loadSync = (url, opt) => parse(readFileSync(url), opt);
@@ -114,6 +114,13 @@ describe('tables/cmap.mjs', function() {
                 assert.throws(() => parseRecords([[1, 0, invalid]]), /format 0.*262/);
             }
             assert.throws(() => parseRecords([[1, 0, mac.slice(0, -1)]]), /format 0.*truncated/);
+        });
+
+        it('does not read a missing format 0 glyph ID from cmap padding', function() {
+            const directory = [...u16(0), ...u16(1), ...u16(1), ...u16(0), ...u32(12)];
+            // assembleFont pads the table to four bytes but excludes padding from its length.
+            const font = assembleFont({cmap: [...directory, ...mac.slice(0, -1)]});
+            assert.throws(() => parse(font.buffer), /format 0.*truncated/);
         });
 
         it('identifies unsupported formats and lists format 13 among the alternatives', function() {
