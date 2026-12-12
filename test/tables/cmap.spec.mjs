@@ -1,4 +1,5 @@
 import assert from 'assert';
+import { makeCmap, u16, u32 } from '../font-generation-helpers.mjs';
 import { unhex } from '../testutil.mjs';
 import { Parser } from '../../src/parse.mjs';
 import cmap, { parseCmapTableFormat14, parseCmapTableFormat0, makeCmapTable } from '../../src/tables/cmap.mjs';
@@ -56,6 +57,44 @@ describe('tables/cmap.mjs', function() {
         p.skip('uShort'); // skip format
         assert.doesNotThrow(function() { parseCmapTableFormat14(cmap, p); });
         assert.deepEqual(cmap.varSelectorList, expectedData);
+    });
+
+    describe('cmap subtable selection', function() {
+        const unicode = makeCmap(0xD55C).slice(12); // Format 4, 한 maps to glyph 1.
+        const mac = [...u16(0), ...u16(262), ...u16(0), ...new Array(256).fill(0)];
+        mac[6 + 0x80] = 7; // Ä in Mac Roman.
+
+        function parseRecords(records) {
+            const directory = [...u16(0), ...u16(records.length)];
+            const tables = [];
+            for (const [platform, encoding, table] of records) {
+                const offset = 4 + 8 * records.length + tables.length;
+                directory.push(...u16(platform), ...u16(encoding), ...u32(offset));
+                tables.push(...table);
+            }
+            return cmap.parse(new DataView(new Uint8Array([...directory, ...tables]).buffer), 0);
+        }
+
+        it('prefers the Unicode map over Mac Roman as in AppleMyungjo', function() {
+            const korean = [...u16(2), ...u16(526), ...new Array(522).fill(0)];
+            const parsed = parseRecords([[0, 3, unicode], [1, 0, mac], [1, 3, korean]]);
+            assert.equal(parsed.format, 4);
+            assert.equal(parsed.glyphIndexMap[0xD55C], 1);
+        });
+
+        it('uses the Mac record’s own encoding when the Unicode format is unsupported', function() {
+            const format6 = [...u16(6), ...u16(10), ...u16(0), ...u16(0), ...u16(0)];
+            const parsed = parseRecords([[0, 3, format6], [1, 0, mac]]);
+            assert.equal(parsed.format, 0);
+            assert.equal(parsed.glyphIndexMap[0xC4], 7);
+        });
+
+        it('keeps the format 14 supplement when choosing a Unicode map over Mac Roman', function() {
+            const format14 = [...u16(14), ...u32(10), ...u32(0)];
+            const parsed = parseRecords([[0, 3, unicode], [0, 5, format14], [1, 0, mac]]);
+            assert.equal(parsed.glyphIndexMap[0xD55C], 1);
+            assert.deepEqual(parsed.varSelectorList, {});
+        });
     });
 
     it('can parse CMAP format 0 legacy Mac encoding', function() {

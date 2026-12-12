@@ -8,13 +8,13 @@ import { eightBitMacEncodings } from '../types.mjs';
 import { getEncoding } from '../tables/name.mjs';
 
 function parseCmapTableFormat0(cmap, p, platformID, encodingID) {
-    // Length in bytes of the index map
+    // The subtable length includes the six-byte header.
     cmap.length = p.parseUShort();
     // see https://developer.apple.com/fonts/TrueType-Reference-Manual/RM06/Chap6name.html
     // section "Macintosh Language Codes"
     cmap.language = p.parseUShort() - 1;
 
-    const indexMap = p.parseByteList(cmap.length);
+    const indexMap = p.parseByteList(256);
     const glyphIndexMap = Object.assign({}, indexMap);
     const encoding = getEncoding(platformID, encodingID, cmap.language);
     const decodingTable = eightBitMacEncodings[encoding];
@@ -157,56 +157,45 @@ function parseCmapTableFormat14(cmap, p) {
 }
 
 // Parse the `cmap` table. This table stores the mappings from characters to glyphs.
-// There are many available formats, but we only support the Windows format 4 and 12, and format 14 as a supplement if available.
-// This function returns a `CmapEncoding` object or null if no supported format could be found.
 function parseCmapTable(data, start) {
     const cmap = {};
     cmap.version = parse.getUShort(data, start);
     check.argument(cmap.version === 0, 'cmap table version should be 0.');
 
-    // The cmap table can contain many sub-tables, each with their own format.
-    // We're only interested in a "platform 0" (Unicode format) and "platform 3" (Windows format) table,
-    // 
     cmap.numTables = parse.getUShort(data, start + 2);
     let format14Parser = null;
-    let format14offset = -1;
-    let offset = -1;
-    let platformId = null;
-    let encodingId = null;
+    let selected;
+    let macFallback;
     const platform0Encodings = [0,1,2,3,4,6];
     const platform3Encodings = [0,1,10];
+
+    // Preserve the reverse search order for Windows and Unicode records.
+    // A Mac Roman fallback must not stop the search for a Unicode map.
     for (let i = cmap.numTables - 1; i >= 0; i -= 1) {
-        platformId = parse.getUShort(data, start + 4 + (i * 8));
-        encodingId = parse.getUShort(data, start + 4 + (i * 8) + 2);
-        if ((platformId === 3 && platform3Encodings.includes(encodingId)) ||
-            (platformId === 0 && platform0Encodings.includes(encodingId)) ||
-            (platformId === 1 && encodingId === 0) // MacOS <= 9
-        ) {
-            // only use the first supported table
-            if (offset > 0) continue;
-            offset = parse.getULong(data, start + 4 + (i * 8) + 4);
-            // allow for early break
-            if (format14Parser) {
-                break;
+        const record = start + 4 + i * 8;
+        const platformId = parse.getUShort(data, record);
+        const encodingId = parse.getUShort(data, record + 2);
+        const offset = parse.getULong(data, record + 4);
+        if (platformId === 0 && encodingId === 5 && !format14Parser) {
+            const parser = new parse.Parser(data, start + offset);
+            if (parser.parseUShort() === 14) format14Parser = parser;
+        } else if (!selected && ((platformId === 3 && platform3Encodings.includes(encodingId)) ||
+            (platformId === 0 && platform0Encodings.includes(encodingId)))) {
+            const format = parse.getUShort(data, start + offset);
+            if (format === 4 || format === 12 || format === 13) {
+                selected = {platformId, encodingId, offset};
             }
-        } else if (platformId === 0 && encodingId === 5) {
-            format14offset = parse.getULong(data, start + 4 + (i * 8) + 4);
-            format14Parser = new parse.Parser(data, start + format14offset);
-            if (format14Parser.parseUShort() !== 14) {
-                format14offset = -1;
-                format14Parser = null;
-            } else if (offset > 0) {
-                // we already got the regular table, early break
-                break;
-            }
+        } else if (!selected && !macFallback && platformId === 1 && encodingId === 0) {
+            macFallback = {platformId, encodingId, offset};
         }
+        if (selected && format14Parser) break;
     }
 
-    if (offset === -1) {
-        // There is no cmap table in the font that we support.
+    if (!selected && !macFallback) {
         throw new Error('No valid cmap sub-tables found.');
     }
 
+    const {platformId, encodingId, offset} = selected || macFallback;
     const p = new parse.Parser(data, start + offset);
     cmap.format = p.parseUShort();
 
