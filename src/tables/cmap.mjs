@@ -8,13 +8,15 @@ import { eightBitMacEncodings } from '../types.mjs';
 import { getEncoding } from '../tables/name.mjs';
 
 function parseCmapTableFormat0(cmap, p, platformID, encodingID) {
-    // Length in bytes of the index map
+    // The subtable length includes the six-byte header.
     cmap.length = p.parseUShort();
+    check.argument(cmap.length === 262, 'cmap format 0 must be 262 bytes long.');
+    check.argument(p.offset + cmap.length <= p.data.byteLength, 'cmap format 0 glyph array is truncated.');
     // see https://developer.apple.com/fonts/TrueType-Reference-Manual/RM06/Chap6name.html
     // section "Macintosh Language Codes"
     cmap.language = p.parseUShort() - 1;
 
-    const indexMap = p.parseByteList(cmap.length);
+    const indexMap = p.parseByteList(256);
     const glyphIndexMap = Object.assign({}, indexMap);
     const encoding = getEncoding(platformID, encodingID, cmap.language);
     const decodingTable = eightBitMacEncodings[encoding];
@@ -156,71 +158,66 @@ function parseCmapTableFormat14(cmap, p) {
     cmap.varSelectorList = varSelectorList;
 }
 
+// Keep the historical preference for Windows, then Unicode, then Mac Roman.
+function cmapPriority(platformId, encodingId) {
+    if (platformId === 3 && [0, 1, 10].includes(encodingId)) return 3;
+    if (platformId === 0 && [0, 1, 2, 3, 4, 6].includes(encodingId)) return 2;
+    if (platformId === 1 && encodingId === 0) return 1;
+    return 0;
+}
+
 // Parse the `cmap` table. This table stores the mappings from characters to glyphs.
-// There are many available formats, but we only support the Windows format 4 and 12, and format 14 as a supplement if available.
-// This function returns a `CmapEncoding` object or null if no supported format could be found.
 function parseCmapTable(data, start) {
     const cmap = {};
     cmap.version = parse.getUShort(data, start);
     check.argument(cmap.version === 0, 'cmap table version should be 0.');
 
-    // The cmap table can contain many sub-tables, each with their own format.
-    // We're only interested in a "platform 0" (Unicode format) and "platform 3" (Windows format) table,
-    // 
     cmap.numTables = parse.getUShort(data, start + 2);
     let format14Parser = null;
-    let format14offset = -1;
-    let offset = -1;
-    let platformId = null;
-    let encodingId = null;
-    const platform0Encodings = [0,1,2,3,4,6];
-    const platform3Encodings = [0,1,10];
+    let selected;
+    let unsupported;
+
+    // Scan backwards so the last supported record wins within each platform.
     for (let i = cmap.numTables - 1; i >= 0; i -= 1) {
-        platformId = parse.getUShort(data, start + 4 + (i * 8));
-        encodingId = parse.getUShort(data, start + 4 + (i * 8) + 2);
-        if ((platformId === 3 && platform3Encodings.includes(encodingId)) ||
-            (platformId === 0 && platform0Encodings.includes(encodingId)) ||
-            (platformId === 1 && encodingId === 0) // MacOS <= 9
-        ) {
-            // only use the first supported table
-            if (offset > 0) continue;
-            offset = parse.getULong(data, start + 4 + (i * 8) + 4);
-            // allow for early break
-            if (format14Parser) {
-                break;
-            }
-        } else if (platformId === 0 && encodingId === 5) {
-            format14offset = parse.getULong(data, start + 4 + (i * 8) + 4);
-            format14Parser = new parse.Parser(data, start + format14offset);
-            if (format14Parser.parseUShort() !== 14) {
-                format14offset = -1;
-                format14Parser = null;
-            } else if (offset > 0) {
-                // we already got the regular table, early break
-                break;
-            }
+        const record = start + 4 + i * 8;
+        const platformId = parse.getUShort(data, record);
+        const encodingId = parse.getUShort(data, record + 2);
+        const offset = parse.getULong(data, record + 4);
+        if (platformId === 0 && encodingId === 5) {
+            const parser = new parse.Parser(data, start + offset);
+            if (parser.parseUShort() === 14) format14Parser = parser;
+            continue;
+        }
+
+        const priority = cmapPriority(platformId, encodingId);
+        if (!priority || (selected && priority <= selected.priority)) continue;
+
+        const parser = new parse.Parser(data, start + offset);
+        const format = parser.parseUShort();
+        if ((platformId === 1 && format === 0) || [4, 12, 13].includes(format)) {
+            selected = {priority, platformId, encodingId, offset, format, parser};
+        } else {
+            unsupported = {format, platformId, encodingId};
         }
     }
 
-    if (offset === -1) {
-        // There is no cmap table in the font that we support.
+    if (!selected) {
+        if (unsupported) {
+            const {format, platformId, encodingId} = unsupported;
+            throw new Error('Unsupported cmap format ' + format + ' for platform ' + platformId +
+                ', encoding ' + encodingId + '. Supported base formats are 0 (Mac Roman), 4, 12 and 13.');
+        }
         throw new Error('No valid cmap sub-tables found.');
     }
 
-    const p = new parse.Parser(data, start + offset);
-    cmap.format = p.parseUShort();
-
-    if (cmap.format === 0) {
-        parseCmapTableFormat0(cmap, p, platformId, encodingId);
-    } else if (cmap.format === 12 || cmap.format === 13) {
-        parseCmapTableFormat12or13(cmap, p, cmap.format);
-    } else if (cmap.format === 4) {
-        parseCmapTableFormat4(cmap, p, data, start, offset);
+    const {platformId, encodingId, offset, format, parser} = selected;
+    cmap.format = format;
+    if (format === 0) {
+        parseCmapTableFormat0(cmap, parser, platformId, encodingId);
+    } else if (format === 4) {
+        parseCmapTableFormat4(cmap, parser, data, start, offset);
     } else {
-        throw new Error(
-            'Only format 0 (platformId 1, encodingId 0), 4, 12 and 14 cmap tables are supported ' +
-            '(found format ' + cmap.format + ', platformId ' + platformId + ', encodingId ' + encodingId + ').'
-        );
+        parseCmapTableFormat12or13(cmap, parser, format);
     }
 
     // format 14 is the only one that's not exclusive but can be used as a supplement.
