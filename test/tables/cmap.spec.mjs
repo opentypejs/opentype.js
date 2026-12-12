@@ -89,11 +89,36 @@ describe('tables/cmap.mjs', function() {
             assert.equal(parsed.glyphIndexMap[0xC4], 7);
         });
 
-        it('keeps the format 14 supplement when choosing a Unicode map over Mac Roman', function() {
-            const format14 = [...u16(14), ...u32(10), ...u32(0)];
+        it('prefers Windows over Unicode and Mac Roman regardless of record order', function() {
+            const windows = makeCmap(0x41).slice(12);
+            const records = [[0, 3, unicode], [1, 0, mac], [3, 1, windows]];
+            for (const order of [records, records.slice().reverse()]) {
+                assert.equal(parseRecords(order).glyphIndexMap[0x41], 1);
+            }
+        });
+
+        it('keeps a non-default variation mapping alongside the Unicode map', function() {
+            const format14 = [
+                ...u16(14), ...u32(30), ...u32(1),
+                0x00, 0xFE, 0x0F, ...u32(0), ...u32(21), // VS16, non-default UVS offset
+                ...u32(1), 0x00, 0x27, 0x64, ...u16(5) // U+2764 U+FE0F maps to glyph 5
+            ];
             const parsed = parseRecords([[0, 3, unicode], [0, 5, format14], [1, 0, mac]]);
             assert.equal(parsed.glyphIndexMap[0xD55C], 1);
-            assert.deepEqual(parsed.varSelectorList, {});
+            assert.equal(parsed.varSelectorList[0xFE0F].nonDefaultUVS.uvsMappings[0x2764].glyphID, 5);
+        });
+
+        it('rejects invalid format 0 lengths and truncated glyph arrays', function() {
+            for (const length of [261, 263]) {
+                const invalid = [...u16(0), ...u16(length), ...mac.slice(4)];
+                assert.throws(() => parseRecords([[1, 0, invalid]]), /format 0.*262/);
+            }
+            assert.throws(() => parseRecords([[1, 0, mac.slice(0, -1)]]), /format 0.*truncated/);
+        });
+
+        it('identifies unsupported formats and lists format 13 among the alternatives', function() {
+            const format6 = [...u16(6), ...u16(10), ...u16(0), ...u16(0), ...u16(0)];
+            assert.throws(() => parseRecords([[0, 3, format6]]), /format 6.*platform 0.*encoding 3.*13/);
         });
     });
 
