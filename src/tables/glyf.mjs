@@ -266,6 +266,12 @@ function getPath(points) {
     return p;
 }
 
+// TrueType stores maxp.maxCompositePoints and composite point numbers as uint16,
+// so a well-formed composite glyph never has more than 0xFFFF points in total.
+const MAX_COMPOSITE_POINTS = 0xFFFF;
+// FreeType's limit on how deeply composite glyphs can refer to other composite glyphs.
+const MAX_COMPONENT_DEPTH = 100;
+
 function buildPath(glyphs, glyph) {
     if (glyph.isComposite) {
         if (!_resolving.has(glyphs)) {
@@ -274,6 +280,10 @@ function buildPath(glyphs, glyph) {
         const resolving = _resolving.get(glyphs);
         resolving.add(glyph.index);
         try {
+            // `resolving` holds the chain of composite glyphs being resolved, so its size is the nesting depth.
+            if (resolving.size > MAX_COMPONENT_DEPTH) {
+                throw Error('Composite glyph ' + glyph.index + ' is nested more than ' + MAX_COMPONENT_DEPTH + ' levels deep');
+            }
             for (let j = 0; j < glyph.components.length; j += 1) {
                 const component = glyph.components[j];
                 if (resolving.has(component.glyphIndex)) {
@@ -283,6 +293,11 @@ function buildPath(glyphs, glyph) {
                 // Force the ttfGlyphLoader to parse the glyph.
                 componentGlyph.getPath();
                 if (componentGlyph.points) {
+                    // Reject before allocating: referencing the same large glyph many times
+                    // would otherwise create an unbounded number of points.
+                    if (glyph.points.length + componentGlyph.points.length > MAX_COMPOSITE_POINTS) {
+                        throw Error('Too many points in composite glyph ' + glyph.index);
+                    }
                     let transformedPoints;
                     if (component.matchedPoints === undefined) {
                         // component positioned by offset
@@ -305,7 +320,10 @@ function buildPath(glyphs, glyph) {
                         transform.dy = firstPt.y - secondPt.y;
                         transformedPoints = transformPoints(componentGlyph.points, transform);
                     }
-                    glyph.points = glyph.points.concat(transformedPoints);
+                    // Append in place; concat() would copy the whole array for every component.
+                    for (let k = 0; k < transformedPoints.length; k += 1) {
+                        glyph.points.push(transformedPoints[k]);
+                    }
                 }
             }
         } finally {
