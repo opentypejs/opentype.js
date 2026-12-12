@@ -165,6 +165,9 @@ subtableParsers[7] = function parseLookup7() {
     const substFormat = this.parseUShort();
     check.argument(substFormat === 1, 'GSUB Extension Substitution subtable identifier-format must be 1');
     const extensionLookupType = this.parseUShort();
+    // An extension can't point to another extension, so this never recurses.
+    check.argument(extensionLookupType >= 1 && extensionLookupType <= 8 && extensionLookupType !== 7,
+        'GSUB Extension Substitution subtable extension lookup type ' + extensionLookupType + ' is not allowed');
     const extensionParser = new Parser(this.data, this.offset + this.parseULong());
     return {
         substFormat: 1,

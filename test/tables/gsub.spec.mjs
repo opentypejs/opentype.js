@@ -348,6 +348,21 @@ describe('tables/gsub.mjs', function() {
         });
     });
 
+    it('rejects a lookup7 subtable that extends another extension', function() {
+        const data =
+            '00 01' +                    // substFormat
+            '00 07' +                    // extensionLookupType: another extension
+            '00 00 00 00';               // extensionOffset: this same subtable
+        assert.throws(() => parseLookup(7, data), /extension lookup type 7 is not allowed/);
+    });
+
+    it('rejects a lookup7 subtable with an unknown lookup type', function() {
+        for (const type of ['00 00', '00 09']) {
+            const data = '00 01' + type + '00 00 00 08';
+            assert.throws(() => parseLookup(7, data), /is not allowed/);
+        }
+    });
+
     //// Lookup type 8 ////////////////////////////////////////////////////////
     it('can parse lookup8', function() {
         // https://www.microsoft.com/typography/OTSPEC/GSUB.htm#EX10
