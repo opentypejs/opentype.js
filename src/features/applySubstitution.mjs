@@ -1,23 +1,20 @@
 import { SubstitutionAction } from './featureQuery.mjs';
 
-/**
- * Apply single substitution format 1
- * @param {Array} substitutions substitutions
- * @param {any} tokens a list of tokens
- * @param {number} index token index
- */
-function singleSubstitutionFormat1(action, tokens, index) {
-    tokens[index].setState(action.tag, action.substitution);
+// Keep a multiple substitution on its original token so that character
+// ranges and the positions of subsequent substitutions stay intact.
+function setGlyphs(token, tag, glyphs) {
+    if (Array.isArray(glyphs)) {
+        if (!glyphs.length) {
+            token.setState('deleted', true);
+            return;
+        }
+        if (glyphs.length === 1) glyphs = glyphs[0];
+    }
+    token.setState(tag, glyphs);
 }
 
-/**
- * Apply single substitution format 2
- * @param {Array} substitutions substitutions
- * @param {any} tokens a list of tokens
- * @param {number} index token index
- */
-function singleSubstitutionFormat2(action, tokens, index) {
-    tokens[index].setState(action.tag, action.substitution);
+function glyphSubstitution(action, tokens, index) {
+    setGlyphs(tokens[index], action.tag, action.substitution);
 }
 
 /**
@@ -28,18 +25,7 @@ function singleSubstitutionFormat2(action, tokens, index) {
  */
 function chainingSubstitutionFormat3(action, tokens, index) {
     for(let i = 0; i < action.substitution.length; i++) {
-        const subst = action.substitution[i];
-        const token = tokens[index + i];
-        if (Array.isArray(subst)) {
-            if (subst.length){
-                // TODO: replace one glyph with multiple glyphs
-                token.setState(action.tag, subst[0]);
-            } else {
-                token.setState('deleted', true);
-            }
-            continue;
-        }
-        token.setState(action.tag, subst);
+        setGlyphs(tokens[index + i], action.tag, action.substitution[i]);
     }
 }
 
@@ -63,8 +49,9 @@ function ligatureSubstitutionFormat1(action, tokens, index) {
  * Supported substitutions
  */
 const SUBSTITUTIONS = {
-    11: singleSubstitutionFormat1,
-    12: singleSubstitutionFormat2,
+    11: glyphSubstitution,
+    12: glyphSubstitution,
+    21: glyphSubstitution,
     63: chainingSubstitutionFormat3,
     41: ligatureSubstitutionFormat1,
     51: chainingSubstitutionFormat3,
