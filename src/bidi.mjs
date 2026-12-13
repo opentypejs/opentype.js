@@ -85,6 +85,14 @@ function reverseArabicSentences() {
     for(let i = 0; i < ranges.length; i++) {
         const range = ranges[i];
         let rangeTokens = this.tokenizer.getRangeTokens(range);
+        // Reverse the glyphs within each token as well as the tokens themselves.
+        // The original sequence belongs to the font's GSUB table.
+        for (const token of rangeTokens) {
+            const state = token.activeState;
+            if (state && Array.isArray(state.value)) {
+                token.setState(state.key, state.value.slice().reverse());
+            }
+        }
         this.tokenizer.replaceRange(
             range.startIndex,
             range.endOffset,
@@ -303,7 +311,11 @@ Bidi.prototype.getTextGlyphs = function (text) {
         const token = this.tokenizer.tokens[i];
         if (token.state.deleted) continue;
         const index = token.activeState.value;
-        indexes.push(Array.isArray(index) ? index[0] : index);
+        if (Array.isArray(index)) {
+            indexes.push(...index);
+        } else {
+            indexes.push(index);
+        }
     }
     return indexes;
 };
