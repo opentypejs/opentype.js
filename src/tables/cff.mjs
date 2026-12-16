@@ -663,9 +663,11 @@ function parseCFFCharstring(font, glyph, code, version, coords) {
         const fdDict = cffTable.topDict._fdArray[fdIndex];
         subrs = fdDict._subrs;
         subrsBias = fdDict._subrsBias;
-        if ( version > 1 ) {
-            vstore = cffTable.topDict._vstore.itemVariationStore;
-            vsindex = fdDict._privateDict.vsindex;
+        if (version > 1) {
+            if (cffTable.topDict._vstore) {
+                vstore = cffTable.topDict._vstore.itemVariationStore;
+                vsindex = fdDict._privateDict.vsindex;
+            }
         } else {
             defaultWidthX = fdDict._defaultWidthX;
             nominalWidthX = fdDict._nominalWidthX;
