@@ -72,6 +72,19 @@ describe('path.mjs', function() {
         assert.deepEqual(path.toPathData({flipY: false}), expectedSVG);
     });
     
+    it('should treat extra moveto pairs as lines with the same coordinate mode', function() {
+        const absolute = Path.fromSVG('M10 20 15 20 15 25Z', {flipY: false});
+        const relative = Path.fromSVG('m10 20 5 0 0 5z', {flipY: false});
+        assert.equal(absolute.toPathData(2), 'M10 20L15 20L15 25Z');
+        assert.deepStrictEqual(relative.commands, absolute.commands);
+    });
+
+    it('should base each repeated relative line or curve on the preceding endpoint', function() {
+        const input = 'M3 4l2 3 3 4q1 2 3 4 5 6 7 8c1 2 3 4 5 6 7 8 9 10 11 12';
+        const path = Path.fromSVG(input, {flipY: false, optimize: false});
+        assert.equal(path.toPathData(2), 'M3 4L5 7L8 11Q9 13 11 15Q16 21 18 23C19 25 21 27 23 29C30 37 32 39 34 41');
+    });
+
     it('should accept integer or correct fallback for decimalPlaces backwards compatibility', function() {
         const expectedResult = 'M0.58 0.75L1.76-1.25';
         const expectedResult2 = 'M0.575 0.750L1.757-1.254';
