@@ -4,50 +4,60 @@
 import parse from '../parse.mjs';
 import table from '../table.mjs';
 
-function parseHmtxTableAll(data, start, numMetrics, numGlyphs, glyphs) {
+// Calls `callback(glyphIndex, advanceWidth, leftSideBearing)` for every glyph.
+// The table holds `numMetrics` longHorMetric records (advanceWidth + lsb). If
+// there are more glyphs than records, the advance width of the last record
+// applies to the remaining glyphs, and their left side bearings follow in a
+// separate array of `numGlyphs - numMetrics` int16 values.
+// https://learn.microsoft.com/en-us/typography/opentype/spec/hmtx
+function parseHmtxEntries(data, start, numMetrics, numGlyphs, tableLength, callback) {
     let advanceWidth;
     let leftSideBearing;
     const p = new parse.Parser(data, start);
+    // Number of trailing left side bearings actually present in the table.
+    // Fonts with a truncated array keep the last record's value, as before.
+    let numExtraLsbs = numGlyphs - numMetrics;
+    if (tableLength !== undefined) {
+        numExtraLsbs = Math.min(numExtraLsbs, Math.floor((tableLength - numMetrics * 4) / 2));
+    }
     for (let i = 0; i < numGlyphs; i += 1) {
-        // If the font is monospaced, only one entry is needed. This last entry applies to all subsequent glyphs.
         if (i < numMetrics) {
             advanceWidth = p.parseUShort();
             leftSideBearing = p.parseShort();
+        } else if (i - numMetrics < numExtraLsbs) {
+            leftSideBearing = p.parseShort();
         }
 
-        const glyph = glyphs.get(i);
-        glyph.advanceWidth = advanceWidth;
-        glyph.leftSideBearing = leftSideBearing;
+        callback(i, advanceWidth, leftSideBearing);
     }
 }
 
-function parseHmtxTableOnLowMemory(font, data, start, numMetrics, numGlyphs) {
+function parseHmtxTableAll(data, start, numMetrics, numGlyphs, glyphs, tableLength) {
+    parseHmtxEntries(data, start, numMetrics, numGlyphs, tableLength, function(i, advanceWidth, leftSideBearing) {
+        const glyph = glyphs.get(i);
+        glyph.advanceWidth = advanceWidth;
+        glyph.leftSideBearing = leftSideBearing;
+    });
+}
+
+function parseHmtxTableOnLowMemory(font, data, start, numMetrics, numGlyphs, tableLength) {
     font._hmtxTableData = {};
-
-    let advanceWidth;
-    let leftSideBearing;
-    const p = new parse.Parser(data, start);
-    for (let i = 0; i < numGlyphs; i += 1) {
-        // If the font is monospaced, only one entry is needed. This last entry applies to all subsequent glyphs.
-        if (i < numMetrics) {
-            advanceWidth = p.parseUShort();
-            leftSideBearing = p.parseShort();
-        }
-
+    parseHmtxEntries(data, start, numMetrics, numGlyphs, tableLength, function(i, advanceWidth, leftSideBearing) {
         font._hmtxTableData[i] = {
             advanceWidth: advanceWidth,
             leftSideBearing: leftSideBearing
         };
-    }
+    });
 }
 
 // Parse the `hmtx` table, which contains the horizontal metrics for all glyphs.
 // This function augments the glyph array, adding the advanceWidth and leftSideBearing to each glyph.
-function parseHmtxTable(font, data, start, numMetrics, numGlyphs, glyphs, opt) {
+// `tableLength` (optional) is the table size in bytes, used to avoid reading past its end.
+function parseHmtxTable(font, data, start, numMetrics, numGlyphs, glyphs, opt, tableLength) {
     if (opt.lowMemory)
-        parseHmtxTableOnLowMemory(font, data, start, numMetrics, numGlyphs);
+        parseHmtxTableOnLowMemory(font, data, start, numMetrics, numGlyphs, tableLength);
     else
-        parseHmtxTableAll(data, start, numMetrics, numGlyphs, glyphs);
+        parseHmtxTableAll(data, start, numMetrics, numGlyphs, glyphs, tableLength);
 }
 
 function makeHmtxTable(glyphs) {
