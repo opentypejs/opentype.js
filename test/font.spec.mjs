@@ -161,6 +161,31 @@ describe('font.mjs', function() {
 
     });
 
+    describe('glyph layout with default features', function() {
+        const ligatureText = 'fi';
+
+        it('forEachGlyph applies standard ligatures without a features option', function() {
+            font.substitution.add('liga', { sub: [1, 2], by: 4 });
+            const glyphsSeen = [];
+            font.forEachGlyph(ligatureText, 0, 0, 1000, undefined, glyph => glyphsSeen.push(glyph));
+            assert.deepEqual(glyphsSeen, [fiGlyph]);
+            assert.deepEqual(font.stringToGlyphs(ligatureText), glyphsSeen);
+        });
+
+        it('getAdvanceWidth measures the ligature glyph by default', function() {
+            font.substitution.add('liga', { sub: [1, 2], by: 4 });
+            assert.equal(font.getAdvanceWidth(ligatureText, 1000, { kerning: false }), 1);
+            assert.equal(font.getAdvanceWidth(ligatureText, 1000, { kerning: false, features: { liga: false } }), 2);
+        });
+
+        it('keeps features that are not listed in the features option enabled', function() {
+            font.substitution.add('liga', { sub: [1, 2], by: 4 });
+            const names = features => font.stringToGlyphs('fi', { features }).map(glyph => glyph.name);
+            assert.deepEqual(names({ rlig: false }), ['f_i']);
+            assert.deepEqual(names({ liga: false }), ['f', 'i']);
+        });
+    });
+
     describe('hasChar', function() {
         it('returns correct results for non-CMAP fonts', function() {
             assert.equal(font.hasChar('i'), true);
