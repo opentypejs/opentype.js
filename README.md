@@ -214,6 +214,8 @@ Currently only ligature features `"liga"` and `"rlig"` are supported (default: `
 
 _**Note:** there is also `Font.getPaths()` with the same arguments, which returns a list of Paths._
 
+_**Note on counters (holes, e.g. the inside of `O`):** the returned Path contains every contour exactly as it is stored in the font, in its original direction. Contours are neither reordered, reversed nor merged, and the Path carries no fill rule of its own. TrueType (`glyf`) and `CFF2` outlines are defined to be filled with the **nonzero** winding rule, so counters are cut out by drawing them in the opposite direction to the surrounding contour. `CFF ` outlines may not contain overlapping contours, so the nonzero rule renders them correctly too. `Path.draw()` uses the canvas default (`nonzero`), and `Path.toSVG()`/`Path.toDOMElement()` emit no `fill-rule` attribute, so the SVG default (`nonzero`) applies as well. If you render the path data elsewhere, use the nonzero rule: with `evenodd`, glyphs with overlapping contours (common in variable fonts) render with unwanted holes. Glyphs from the `SVG ` table are not converted to paths, and any `fill-rule` they use is handled by the SVG document itself._
+
 #### `Font.draw(ctx, text, x, y, fontSize, options)`
 Create a Path that represents the given text.
 * `ctx`: A 2D drawing context, like Canvas.
