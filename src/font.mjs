@@ -219,7 +219,7 @@ Font.prototype.updateFeatures = function (options) {
         if (feature.script === 'latn') {
             return {
                 script: 'latn',
-                tags: feature.tags.filter(tag => options[tag])
+                tags: feature.tags.filter(tag => options[tag] !== false)
             };
         } else {
             return feature;
