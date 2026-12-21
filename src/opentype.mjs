@@ -369,7 +369,7 @@ function parseBuffer(buffer, opt={}) {
     }
 
     const hmtxTable = uncompressTable(data, hmtxTableEntry);
-    hmtx.parse(font, hmtxTable.data, hmtxTable.offset, font.numberOfHMetrics, font.numGlyphs, font.glyphs, opt);
+    hmtx.parse(font, hmtxTable.data, hmtxTable.offset, font.numberOfHMetrics, font.numGlyphs, font.glyphs, opt, hmtxTableEntry.length);
     addGlyphNames(font, opt);
 
     if (kernTableEntry) {
