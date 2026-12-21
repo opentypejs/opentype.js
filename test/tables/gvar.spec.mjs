@@ -153,4 +153,25 @@ describe('tables/gvar.mjs', function() {
             assert.equal(font.glyphs.get(6).toPathData({}, font), transformedPathData);
         });
     });
+
+    it('transforms a composite glyph whose component refers to the glyph itself', function() {
+        // Point the first component of odieresis (glyph 6) at glyph 6.
+        const bytes = new Uint8Array(readFileSync('./test/fonts/TestGVAR-Composite-0.ttf'));
+        const view = new DataView(bytes.buffer);
+        const tableOffsets = {};
+        for (let i = 0; i < view.getUint16(4); i++) {
+            const record = 12 + i * 16;
+            tableOffsets[String.fromCharCode(...bytes.subarray(record, record + 4))] = view.getUint32(record + 8);
+        }
+        const longLoca = view.getInt16(tableOffsets.head + 50) === 1;
+        const glyphOffset = longLoca ? view.getUint32(tableOffsets.loca + 6 * 4) : view.getUint16(tableOffsets.loca + 6 * 2) * 2;
+        view.setUint16(tableOffsets.glyf + glyphOffset + 12, 6);
+
+        const font = parse(bytes.buffer);
+        font.glyphs.get(6).getPath();
+        assert.equal(font.glyphs.get(6).components[0].glyphIndex, 6);
+        font.variation.set({slnt: -15});
+        const path = font.glyphs.get(6).getPath(0, 0, 72, {}, font);
+        assert(path.commands.length > 0);
+    });
 });

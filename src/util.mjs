@@ -101,6 +101,10 @@ function unGzip(gzip) {
     if (start >= end) throw new Error('Can\'t find compressed blocks');
 
     const isize = data.getUint32(data.byteLength - 4, true);
+    // Deflate expands data at most 1032 times, so a larger claimed size is invalid.
+    if (isize > (end - start) * 1032) {
+        throw new Error('Gzip data claims a decompressed size its compressed size can\'t hold.');
+    }
 
     return inflate(gzip.subarray(start, end), new Uint8Array(isize));
 }
