@@ -1,7 +1,8 @@
 import assert from 'assert';
+import { assembleFont, makeCmap, u16, u32 } from '../font-generation-helpers.mjs';
 import { unhex } from '../testutil.mjs';
 import { Parser } from '../../src/parse.mjs';
-import cmap, { parseCmapTableFormat14, parseCmapTableFormat0, makeCmapTable } from '../../src/tables/cmap.mjs';
+import cmap, { parseCmapTableFormat14, makeCmapTable } from '../../src/tables/cmap.mjs';
 import { Font, Path, Glyph, parse } from '../../src/opentype.mjs';
 import { readFileSync } from 'fs';
 const loadSync = (url, opt) => parse(readFileSync(url), opt);
@@ -56,6 +57,76 @@ describe('tables/cmap.mjs', function() {
         p.skip('uShort'); // skip format
         assert.doesNotThrow(function() { parseCmapTableFormat14(cmap, p); });
         assert.deepEqual(cmap.varSelectorList, expectedData);
+    });
+
+    describe('cmap subtable selection', function() {
+        const unicode = makeCmap(0xD55C).slice(12); // Format 4, 한 maps to glyph 1.
+        const mac = [...u16(0), ...u16(262), ...u16(0), ...new Array(256).fill(0)];
+        mac[6 + 0x80] = 7; // Ä in Mac Roman.
+
+        function parseRecords(records) {
+            const directory = [...u16(0), ...u16(records.length)];
+            const tables = [];
+            for (const [platform, encoding, table] of records) {
+                const offset = 4 + 8 * records.length + tables.length;
+                directory.push(...u16(platform), ...u16(encoding), ...u32(offset));
+                tables.push(...table);
+            }
+            return cmap.parse(new DataView(new Uint8Array([...directory, ...tables]).buffer), 0);
+        }
+
+        it('prefers the Unicode map over Mac Roman as in AppleMyungjo', function() {
+            const korean = [...u16(2), ...u16(526), ...new Array(522).fill(0)];
+            const parsed = parseRecords([[0, 3, unicode], [1, 0, mac], [1, 3, korean]]);
+            assert.equal(parsed.format, 4);
+            assert.equal(parsed.glyphIndexMap[0xD55C], 1);
+        });
+
+        it('uses the Mac record’s own encoding when the Unicode format is unsupported', function() {
+            const format6 = [...u16(6), ...u16(10), ...u16(0), ...u16(0), ...u16(0)];
+            const parsed = parseRecords([[0, 3, format6], [1, 0, mac]]);
+            assert.equal(parsed.format, 0);
+            assert.equal(parsed.glyphIndexMap[0xC4], 7);
+        });
+
+        it('prefers Windows over Unicode and Mac Roman regardless of record order', function() {
+            const windows = makeCmap(0x41).slice(12);
+            const records = [[0, 3, unicode], [1, 0, mac], [3, 1, windows]];
+            for (const order of [records, records.slice().reverse()]) {
+                assert.equal(parseRecords(order).glyphIndexMap[0x41], 1);
+            }
+        });
+
+        it('keeps a non-default variation mapping alongside the Unicode map', function() {
+            const format14 = [
+                ...u16(14), ...u32(30), ...u32(1),
+                0x00, 0xFE, 0x0F, ...u32(0), ...u32(21), // VS16, non-default UVS offset
+                ...u32(1), 0x00, 0x27, 0x64, ...u16(5) // U+2764 U+FE0F maps to glyph 5
+            ];
+            const parsed = parseRecords([[0, 3, unicode], [0, 5, format14], [1, 0, mac]]);
+            assert.equal(parsed.glyphIndexMap[0xD55C], 1);
+            assert.equal(parsed.varSelectorList[0xFE0F].nonDefaultUVS.uvsMappings[0x2764].glyphID, 5);
+        });
+
+        it('rejects invalid format 0 lengths and truncated glyph arrays', function() {
+            for (const length of [261, 263]) {
+                const invalid = [...u16(0), ...u16(length), ...mac.slice(4)];
+                assert.throws(() => parseRecords([[1, 0, invalid]]), /format 0.*262/);
+            }
+            assert.throws(() => parseRecords([[1, 0, mac.slice(0, -1)]]), /format 0.*truncated/);
+        });
+
+        it('does not read a missing format 0 glyph ID from cmap padding', function() {
+            const directory = [...u16(0), ...u16(1), ...u16(1), ...u16(0), ...u32(12)];
+            // assembleFont pads the table to four bytes but excludes padding from its length.
+            const font = assembleFont({cmap: [...directory, ...mac.slice(0, -1)]});
+            assert.throws(() => parse(font.buffer), /format 0.*truncated/);
+        });
+
+        it('identifies unsupported formats and lists format 13 among the alternatives', function() {
+            const format6 = [...u16(6), ...u16(10), ...u16(0), ...u16(0), ...u16(0)];
+            assert.throws(() => parseRecords([[0, 3, format6]]), /format 6.*platform 0.*encoding 3.*13/);
+        });
     });
 
     it('can parse CMAP format 0 legacy Mac encoding', function() {

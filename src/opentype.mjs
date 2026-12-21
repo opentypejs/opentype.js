@@ -222,11 +222,14 @@ function parseBuffer(buffer, opt={}) {
             case 'avar':
                 avarTableEntry = tableEntry;
                 break;
-            case 'cmap':
+            case 'cmap': {
                 table = uncompressTable(data, tableEntry);
-                font.tables.cmap = cmap.parse(table.data, table.offset);
+                // Exclude alignment padding and subsequent tables from cmap reads.
+                const cmapData = new DataView(table.data.buffer, table.data.byteOffset + table.offset, tableEntry.length);
+                font.tables.cmap = cmap.parse(cmapData, 0);
                 font.encoding = new CmapEncoding(font.tables.cmap);
                 break;
+            }
             case 'cvt ' :
                 table = uncompressTable(data, tableEntry);
                 p = new parse.Parser(table.data, table.offset);
