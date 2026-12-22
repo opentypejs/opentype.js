@@ -374,7 +374,9 @@ function parseBuffer(buffer, opt={}) {
 
     if (kernTableEntry) {
         const kernTable = uncompressTable(data, kernTableEntry);
-        font.kerningPairs = kern.parse(kernTable.data, kernTable.offset);
+        const kerning = kern.parse(kernTable.data, kernTable.offset);
+        font.kerningPairs = kerning.horizontal;
+        font.crossStreamKerningPairs = kerning.crossStream;
     } else {
         font.kerningPairs = {};
     }

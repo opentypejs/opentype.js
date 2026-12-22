@@ -387,9 +387,11 @@ Font.prototype.forEachGlyph = function(text, x, y, fontSize, options, callback) 
         const script = options.script || this.position.getDefaultScriptName();
         kerningLookups = this.position.getKerningTables(script, options.language);
     }
+    // How far cross-stream kerning raises the glyphs above the baseline, in font units.
+    let crossStreamShift = 0;
     for (let i = 0; i < glyphs.length; i += 1) {
         const glyph = glyphs[i];
-        callback.call(this, glyph, x, y, fontSize, options);
+        callback.call(this, glyph, x, y - crossStreamShift * fontScale, fontSize, options);
         if (glyph.advanceWidth) {
             x += glyph.advanceWidth * fontScale;
         }
@@ -401,6 +403,12 @@ Font.prototype.forEachGlyph = function(text, x, y, fontSize, options, callback) 
                 this.position.getKerningValue(kerningLookups, glyph.index, glyphs[i + 1].index) :
                 this.getKerningValue(glyph, glyphs[i + 1]);
             x += kerningValue * fontScale;
+
+            if (!kerningLookups && this.crossStreamKerningPairs) {
+                const shift = this.crossStreamKerningPairs[glyph.index + ',' + glyphs[i + 1].index] || 0;
+                // The shifts add up along the line, until 0x8000 takes the text back to the baseline.
+                crossStreamShift = shift === -0x8000 ? 0 : crossStreamShift + shift;
+            }
         }
 
         if (options.letterSpacing) {
