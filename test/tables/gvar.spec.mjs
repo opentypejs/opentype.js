@@ -154,6 +154,21 @@ describe('tables/gvar.mjs', function() {
         });
     });
 
+    // expected coordinates generated with fontTools.varLib.instancer
+    it('moves the components of a composite glyph if a tuple applies to all points', function() {
+        const font = loadSync('./test/fonts/Changa-VariableFont_wght.ttf');
+        const points = font.variation.getTransform(2, {wght: 800}).points.map(p => [p.x, p.y]);
+        assert.deepEqual(points.slice(0, 3), [[5, 0], [165, 625], [476, 625]]); // A
+        assert.deepEqual(points.slice(12, 15), [[247, 664], [206, 721], [395, 860]]); // acute
+    });
+
+    it('sums up the component deltas of all applicable tuples in a composite glyph', function() {
+        const font = loadSync('./test/fonts/IBMPlexSansVar-Roman.woff');
+        const points = font.variation.getTransform(96, {wght: 700, wdth: 85}).points.map(p => [p.x, p.y]);
+        assert.deepEqual(points.slice(0, 3), [[152, -10], [110, -10], [70, 29]]); // lower dot of the colon
+        assert.deepEqual(points.slice(14, 17), [[152, 365], [110, 365], [70, 404]]); // upper dot of the colon
+    });
+
     it('transforms a composite glyph whose component refers to the glyph itself', function() {
         // Point the first component of odieresis (glyph 6) at glyph 6.
         const bytes = new Uint8Array(readFileSync('./test/fonts/TestGVAR-Composite-0.ttf'));

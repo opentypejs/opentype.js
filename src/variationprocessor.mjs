@@ -214,11 +214,9 @@ export class VariationProcessor {
      * @param {Glyph} glyph - The composite glyph to transform.
      * @param {Array<Object>} transformedPoints - Points that are already transformed.
      * @param {Object} coords - Variation coordinates.
-     * @param {Array<number>} tuplePoints - Points that are part of the tuple.
-     * @param {Object} header - Header information from the variation data.
-     * @param {number} factor - The scaling factor for the transformation.
+     * @param {Array<Object>} componentDeltas - The summed up x/y offset deltas for each component.
      */
-    transformComponents(glyph, transformedPoints, coords, tuplePoints, header, factor) {
+    transformComponents(glyph, transformedPoints, coords, componentDeltas) {
         let pointsIndex = 0;
         // The composite glyphs being transformed. A component that refers back to one of them is skipped,
         // as buildPath in glyf.mjs skips it when it collects the points.
@@ -232,11 +230,8 @@ export class VariationProcessor {
                 }
                 const componentGlyph = this.font.glyphs.get(component.glyphIndex);
                 const componentTransform = copyComponent(component);
-                const deltaIndex = tuplePoints.indexOf(c);
-                if(deltaIndex > -1) {
-                    componentTransform.dx += Math.round(header.deltas[deltaIndex] * factor);
-                    componentTransform.dy += Math.round(header.deltasY[deltaIndex] * factor);
-                }
+                componentTransform.dx += Math.round(componentDeltas[c].x);
+                componentTransform.dy += Math.round(componentDeltas[c].y);
                 const transformedComponentPoints = transformPoints(this.getTransform(componentGlyph, coords).points, componentTransform);
                 transformedPoints.splice(pointsIndex, transformedComponentPoints.length, ...transformedComponentPoints);
                 pointsIndex += componentGlyph.points.length;
@@ -256,6 +251,7 @@ export class VariationProcessor {
         const axisCount = this.fvar().axes.length;
 
         let transformedPoints;
+        let componentDeltas;
 
         if (flavor === 'gvar') {
             transformedPoints = points.map(copyPoint);
@@ -319,7 +315,15 @@ export class VariationProcessor {
                  ** will not be transformed. It's unclear whether this is the desired behaviour or not,
                 ** @see https://github.com/unicode-org/text-rendering-tests/issues/96
                 */
-                this.transformComponents(args.glyph, transformedPoints, coords, tuplePoints, header, factor);
+                componentDeltas = componentDeltas || args.glyph.components.map(() => ({ x: 0, y: 0 }));
+                for (let c = 0; c < componentDeltas.length; c++) {
+                    // an empty list of tuple points means that there are deltas for all components
+                    const deltaIndex = tuplePoints.length ? tuplePoints.indexOf(c) : c;
+                    if(deltaIndex > -1) {
+                        componentDeltas[c].x += header.deltas[deltaIndex] * factor;
+                        componentDeltas[c].y += header.deltasY[deltaIndex] * factor;
+                    }
+                }
             } else if (tuplePoints.length === 0) {
                 for (let i = 0; i < transformedPoints.length; i++) {
                     const point = transformedPoints[i];
@@ -368,6 +372,10 @@ export class VariationProcessor {
                     }
                 }
             }
+        }
+
+        if(componentDeltas) {
+            this.transformComponents(args.glyph, transformedPoints, coords, componentDeltas);
         }
         
         return transformedPoints;
