@@ -124,12 +124,15 @@ BoundingBox.prototype.addBezier = function(x0, y0, x1, y1, x2, y2, x, y) {
 
         const b2ac = Math.pow(b, 2) - 4 * c * a;
         if (b2ac < 0) continue;
-        const t1 = (-b + Math.sqrt(b2ac)) / (2 * a);
+        // Avoid subtracting nearly equal numbers. For quadratic curves, a is only
+        // zero up to a rounding error, and the textbook formula loses the root.
+        const q = -(b + (b < 0 ? -1 : 1) * Math.sqrt(b2ac)) / 2;
+        const t1 = q / a;
         if (0 < t1 && t1 < 1) {
             if (i === 0) this.addX(derive(p0[i], p1[i], p2[i], p3[i], t1));
             if (i === 1) this.addY(derive(p0[i], p1[i], p2[i], p3[i], t1));
         }
-        const t2 = (-b - Math.sqrt(b2ac)) / (2 * a);
+        const t2 = c / q;
         if (0 < t2 && t2 < 1) {
             if (i === 0) this.addX(derive(p0[i], p1[i], p2[i], p3[i], t2));
             if (i === 1) this.addY(derive(p0[i], p1[i], p2[i], p3[i], t2));
