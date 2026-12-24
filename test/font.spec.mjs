@@ -120,6 +120,37 @@ describe('font.mjs', function() {
     });
 
     describe('stringToGlyphIndexes', function() {
+        it('should keep all glyphs of an Arabic presentation form in visual order', function() {
+            const arabic = new Font({
+                familyName: 'MultipleSubstitution',
+                styleName: 'Regular',
+                unitsPerEm: 1000,
+                ascender: 800,
+                descender: -200,
+                glyphs: [
+                    new Glyph({name: '.notdef'}),
+                    new Glyph({name: 'yeh', unicode: 0x064A}),
+                    new Glyph({name: 'dal', unicode: 0x062F}),
+                    new Glyph({name: 'yeh.init'}),
+                    new Glyph({name: 'dots'})
+                ]
+            });
+            const sequence = [3, 4];
+            arabic.substitution.addMultiple('init', {sub: 1, by: sequence}, 'arab');
+
+            assert.deepEqual(arabic.stringToGlyphIndexes('يد'), [2, 4, 3]);
+            assert.deepEqual(arabic.stringToGlyphIndexes('ي'), [1]);
+            assert.deepEqual(sequence, [3, 4]);
+        });
+
+        it('should preserve multiple substitutions around a Latin ligature', function() {
+            font.substitution.addMultiple('liga', {sub: 2, by: [3, 4, 5]}, 'latn');
+            font.substitution.addLigature('liga', {sub: [1, 1], by: 3}, 'latn');
+
+            assert.deepEqual(font.stringToGlyphIndexes('iffi'), [3, 4, 5, 3, 3, 4, 5]);
+            assert.deepEqual(font.stringToGlyphIndexes('iffi', {features: {liga: false}}), [2, 1, 1, 2]);
+        });
+
         it('must support standard ligatures', function() {
             assert.deepEqual(font.stringToGlyphIndexes('fi'), [fGlyph.index, iGlyph.index]);
             font.substitution.add('liga', { sub: [1, 1, 2], by: 5 });

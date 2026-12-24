@@ -159,6 +159,20 @@ describe('context and chaining context substitution formats 1 and 2', function (
         assert.deepEqual(lookup(new ContextParams([1, 2], 0)), []);
     });
 
+    it('should keep all the glyphs from a nested multiple substitution', function () {
+        const font = buildContextFont(1);
+        font.tables.gsub.lookups[0] = {
+            lookupType: 2,
+            lookupFlag: 0,
+            subtables: [{
+                substFormat: 1,
+                coverage: { format: 1, glyphs: [2] },
+                sequences: [[6, 7]]
+            }]
+        };
+        assert.deepEqual(font.stringToGlyphIndexes('dabc'), [4, 1, 6, 7, 3]);
+    });
+
     it('should apply each format to text through ccmp', function () {
         // ccmp -> lookup 1 (61): b after d a, before c, becomes b.alt (7)
         const font61 = buildContextFont(1);
