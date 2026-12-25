@@ -13,6 +13,39 @@ function parseLookup(lookupType, subTableData) {
     return gsub.parse(data).lookups[0].subtables[0];
 }
 
+// Lookup6 substFormat2 example, with an undefined class set and a rule set that has no lookahead glyphs
+const lookup6Format2Data =
+    '0002 0014 001A 0024 002E 0004' + // substFormat, coverageOffset, 3 class def offsets, chainClassSetCount
+    '0000 0038 0000 004E' +           // chainClassSetOffsets
+    '0001 0001 0030' +                // coverage format 1
+    '0002 0001 0010 0012 0001' +      // backtrack class def format 2
+    '0001 0030 0002 0001 0003' +      // input class def format 1
+    '0002 0001 0050 0051 0002' +      // lookahead class def format 2
+    // chainClassSet[1]
+    '0001 0004' +                     // chainClassRuleCount, chainClassRuleOffset
+    '0001 0001' +                     // backtrackGlyphCount, backtrackSequence
+    '0002 0003' +                     // inputGlyphCount (includes the first glyph), inputSequence
+    '0001 0002' +                     // lookaheadGlyphCount, lookaheadSequence
+    '0001 0001 0007' +                // substitutionCount, sequenceIndex, lookupListIndex
+    // chainClassSet[3]
+    '0001 0004' +                     // chainClassRuleCount, chainClassRuleOffset
+    '0001 0001 0001 0000' +           // one backtrack glyph, only the first input glyph, no lookahead glyphs
+    '0001 0000 0008';                 // substitutionCount, sequenceIndex, lookupListIndex
+
+const lookup6Format2 = {
+    substFormat: 2,
+    coverage: { format: 1, glyphs: [0x30] },
+    backtrackClassDef: { format: 2, ranges: [{ start: 0x10, end: 0x12, classId: 1 }] },
+    inputClassDef: { format: 1, startGlyph: 0x30, classes: [1, 3] },
+    lookaheadClassDef: { format: 2, ranges: [{ start: 0x50, end: 0x51, classId: 2 }] },
+    chainClassSet: [
+        undefined,
+        [{ backtrack: [1], input: [3], lookahead: [2], lookupRecords: [{ sequenceIndex: 1, lookupListIndex: 7 }] }],
+        undefined,
+        [{ backtrack: [1], input: [], lookahead: [], lookupRecords: [{ sequenceIndex: 0, lookupListIndex: 8 }] }]
+    ]
+};
+
 function makeLookup(lookupType, data) {
     return gsub.make({
         version: 1,
@@ -269,7 +302,9 @@ describe('tables/gsub.mjs', function() {
         });
     });
 
-    // FIXME: test lookup6 substFormat2 (we already support parsing it!)
+    it('can parse lookup6 substFormat2', function() {
+        assert.deepEqual(parseLookup(6, lookup6Format2Data), lookup6Format2);
+    });
 
     it('can parse lookup6 substFormat3', function() {
         // https://docs.microsoft.com/de-de/typography/opentype/spec/gsub#63-chaining-context-substitution-format-3-coverage-based-glyph-contexts
@@ -703,6 +738,27 @@ describe('tables/gsub.mjs', function() {
                 [{ backtrack: [0xE], input: [0x48], lookahead: [0x42], lookupRecords: [{ sequenceIndex: 0, lookupListIndex: 1 }]}]
             ]
         }), expectedData);
+    });
+
+    it('can write lookup6 substFormat1 with an undefined rule set', function() {
+        const data = {
+            substFormat: 1,
+            coverage: { format: 1, glyphs: [0xE, 0xF] },
+            chainRuleSets: [
+                undefined,
+                [{ backtrack: [], input: [], lookahead: [0x42], lookupRecords: [{ sequenceIndex: 0, lookupListIndex: 1 }] }]
+            ]
+        };
+        assert.deepEqual(parseLookup(6, Buffer.from(makeLookup(6, data)).toString('hex')), data);
+    });
+
+    it('can write lookup6 substFormat2', function() {
+        assert.deepEqual(makeLookup(6, lookup6Format2), unhexArray(lookup6Format2Data));
+    });
+
+    it('can write lookup6 substFormat2 without backtrack and lookahead class definitions', function() {
+        const data = Object.assign({}, lookup6Format2, { backtrackClassDef: undefined, lookaheadClassDef: undefined });
+        assert.deepEqual(parseLookup(6, Buffer.from(makeLookup(6, data)).toString('hex')), data);
     });
 
     it('can write lookup6 substFormat3', function() {
