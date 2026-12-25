@@ -342,30 +342,45 @@ subtableMakers[5] = function makeLookup5(subtable) {
     check.assert(false, 'lookup type 5 format must be 1, 2 or 3.');
 };
 
+// Formats 1 and 2 share this layout: the rules hold glyph IDs in format 1, and class IDs in format 2.
+function makeChainRuleSet(chainRuleSet) {
+    if (!chainRuleSet) {
+        return new table.Table('NULL', null);
+    }
+    return new table.Table('chainRuleSetTable', table.tableList('chainRule', chainRuleSet, function(chainRule) {
+        let tableData = table.ushortList('backtrackGlyph', chainRule.backtrack, chainRule.backtrack.length)
+            .concat(table.ushortList('inputGlyph', chainRule.input, chainRule.input.length + 1))
+            .concat(table.ushortList('lookaheadGlyph', chainRule.lookahead, chainRule.lookahead.length))
+            .concat(table.ushortList('substitution', [], chainRule.lookupRecords.length));
+
+        for(let i = 0; i < chainRule.lookupRecords.length; i++) {
+            const record = chainRule.lookupRecords[i];
+            tableData = tableData
+                .concat({name: 'sequenceIndex' + i, type: 'USHORT', value: record.sequenceIndex})
+                .concat({name: 'lookupListIndex' + i, type: 'USHORT', value: record.lookupListIndex});
+        }
+        return new table.Table('chainRuleTable', tableData);
+    }));
+}
+
+function makeOptionalClassDef(classDef) {
+    return classDef ? new table.ClassDef(classDef) : new table.Table('NULL', null);
+}
+
 subtableMakers[6] = function makeLookup6(subtable) {
     if (subtable.substFormat === 1) {
-        let returnTable = new table.Table('chainContextTable', [
+        return new table.Table('chainContextTable', [
             {name: 'substFormat', type: 'USHORT', value: subtable.substFormat},
             {name: 'coverage', type: 'TABLE', value: new table.Coverage(subtable.coverage)}
-        ].concat(table.tableList('chainRuleSet', subtable.chainRuleSets, function(chainRuleSet) {
-            return new table.Table('chainRuleSetTable', table.tableList('chainRule', chainRuleSet, function(chainRule) {
-                let tableData = table.ushortList('backtrackGlyph', chainRule.backtrack, chainRule.backtrack.length)
-                    .concat(table.ushortList('inputGlyph', chainRule.input, chainRule.input.length + 1))
-                    .concat(table.ushortList('lookaheadGlyph', chainRule.lookahead, chainRule.lookahead.length))
-                    .concat(table.ushortList('substitution', [], chainRule.lookupRecords.length));
-
-                for(let i = 0; i < chainRule.lookupRecords.length; i++) {
-                    const record = chainRule.lookupRecords[i];
-                    tableData = tableData
-                        .concat({name: 'sequenceIndex' + i, type: 'USHORT', value: record.sequenceIndex})
-                        .concat({name: 'lookupListIndex' + i, type: 'USHORT', value: record.lookupListIndex});
-                }
-                return new table.Table('chainRuleTable', tableData);
-            }));
-        })));
-        return returnTable;
+        ].concat(table.tableList('chainRuleSet', subtable.chainRuleSets, makeChainRuleSet)));
     } else if (subtable.substFormat === 2) {
-        check.assert(false, 'lookup type 6 format 2 is not yet supported.');
+        return new table.Table('chainContextTable', [
+            {name: 'substFormat', type: 'USHORT', value: subtable.substFormat},
+            {name: 'coverage', type: 'TABLE', value: new table.Coverage(subtable.coverage)},
+            {name: 'backtrackClassDef', type: 'TABLE', value: makeOptionalClassDef(subtable.backtrackClassDef)},
+            {name: 'inputClassDef', type: 'TABLE', value: new table.ClassDef(subtable.inputClassDef)},
+            {name: 'lookaheadClassDef', type: 'TABLE', value: makeOptionalClassDef(subtable.lookaheadClassDef)}
+        ].concat(table.tableList('chainClassSet', subtable.chainClassSet, makeChainRuleSet)));
     } else if (subtable.substFormat === 3) {
         let tableData = [
             {name: 'substFormat', type: 'USHORT', value: subtable.substFormat},
