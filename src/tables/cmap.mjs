@@ -280,18 +280,7 @@ const CMAP4_MAX_SEGMENTS = 8189;
 
 // Make cmap table, format 4 by default, 12 if needed only
 function makeCmapTable(glyphs) {
-    // Plan 0 is the base Unicode Plan but emojis, for example are on another plan, and needs cmap 12 format (with 32bit)
-    let isPlan0Only = true;
     let i;
-
-    // Check if we need to add cmap format 12 or if format 4 only is fine
-    for (i = glyphs.length - 1; i > 0; i -= 1) {
-        const g = glyphs.get(i);
-        if (g.unicode > 65535) {
-            isPlan0Only = false;
-            break;
-        }
-    }
 
     // Create the CMAP table with some values that still need calculation missing.
     let cmapTable = [
@@ -304,8 +293,8 @@ function makeCmapTable(glyphs) {
         {name: 'offset', type: 'ULONG', value: null}
     ];
 
-    // Build and merge segments up front so we can measure the true segment count
-    // before committing to a table layout.
+    // Build and merge segments up front so we can check for non-BMP mappings
+    // and measure the true segment count before committing to a table layout.
     const allSegments = [];
     for (i = 0; i < glyphs.length; i += 1) {
         const glyph = glyphs.get(i);
@@ -316,17 +305,20 @@ function makeCmapTable(glyphs) {
     allSegments.sort(function(a, b) { return a.start - b.start; });
     const mergedSegments = mergeSegments(allSegments);
 
-    // Count BMP segments (those that fit in Format 4).  If after merging the
-    // count still exceeds what a USHORT length field can encode, Format 4 cannot
-    // represent the full mapping without silent truncation.  In that case we fall
-    // back to emitting Format 12 for all glyphs, keeping a minimal Format 4
-    // subtable (terminator only) for parsers that require its presence.
+    // Format 4 can only encode BMP code points (<= 0xFFFF) and at most
+    // CMAP4_MAX_SEGMENTS segments including the terminator; any non-BMP mapping
+    // or Format 4 overflow requires emitting a Format 12 subtable.
+    let hasNonBmp = false;
     let bmpSegmentCount = 0;
-    for (let i = 0; i < mergedSegments.length; i++)
-        if(mergedSegments[i].start <= 0xFFFF)
+    for (const segment of mergedSegments) {
+        if (segment.end > 0xFFFF) {
+            hasNonBmp = true;
+        } else {
             bmpSegmentCount++;
+        }
+    }
     const cmap4Overflows = bmpSegmentCount + 1 > CMAP4_MAX_SEGMENTS;
-    isPlan0Only = isPlan0Only && !cmap4Overflows;
+    const isPlan0Only = !hasNonBmp && !cmap4Overflows;
 
     // Fill in missing values in CMAP table
     cmapTable[1].value = isPlan0Only ? 1 : 2;

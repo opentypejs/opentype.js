@@ -284,5 +284,50 @@ describe('tables/cmap.mjs', function() {
             assert.equal(t.segments[0].start, 0x1F600);
             assert.equal(t.segments[0].end, 0x1F602);
         });
+
+        it('preserves non-BMP codepoints when a glyph has BMP and non-BMP unicodes', function() {
+            const notdefGlyph = new Glyph({
+                name: '.notdef',
+                advanceWidth: 650,
+                path: new Path()
+            });
+            const sharedGlyph = new Glyph({
+                name: 'shared',
+                unicode: 65,
+                unicodes: [65, 0x1F600],
+                advanceWidth: 650,
+                path: new Path()
+            });
+            const unicodesOnlyGlyph = new Glyph({
+                name: 'emoji',
+                unicodes: [0x1F601],
+                advanceWidth: 650,
+                path: new Path()
+            });
+            const font = new Font({
+                familyName: 'TestFont',
+                styleName: 'Regular',
+                unitsPerEm: 1000,
+                ascender: 800,
+                descender: -200,
+                glyphs: [notdefGlyph, sharedGlyph, unicodesOnlyGlyph]
+            });
+
+            const parsedFont = parse(font.toArrayBuffer());
+            assert.strictEqual(parsedFont.charToGlyphIndex('A'), 1);
+            assert.strictEqual(parsedFont.charToGlyphIndex('\u{1F600}'), 1);
+            assert.strictEqual(parsedFont.charToGlyphIndex('\u{1F601}'), 2);
+        });
+
+        it('emits Format 12 when glyph 0 carries a non-BMP mapping', function() {
+            const glyphs = mockGlyphs([
+                { unicodes: [0x1F600] },
+                { unicodes: [65] }
+            ]);
+            const data = new DataView(Uint8Array.from(makeCmapTable(glyphs).encode()).buffer);
+            const parsed = cmap.parse(data, 0);
+            assert.strictEqual(parsed.format, 12);
+            assert.deepStrictEqual(parsed.glyphIndexMap, { 65: 1, 0x1F600: 0 });
+        });
     });
 });
