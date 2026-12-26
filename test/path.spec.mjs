@@ -72,6 +72,24 @@ describe('path.mjs', function() {
         assert.deepEqual(path.toPathData({flipY: false}), expectedSVG);
     });
     
+    it('should continue from the start of the subpath after a close command', function() {
+        const options = {flipY: false, optimize: false};
+        const square = 'M5 6L15 6L15 16Z';
+        const expected = {
+            'm20 1l3 4': 'M25 7L28 11',
+            'l3 4': 'L8 10',
+            'c1 2 3 4 5 6': 'C6 8 8 10 10 12',
+            'q1 2 3 4': 'Q6 8 8 10',
+            'h3': 'L8 6',
+            'v4': 'L5 10',
+            'H3': 'L3 6',
+            'V4': 'L5 4',
+        };
+        for (const [input, output] of Object.entries(expected)) {
+            assert.equal(Path.fromSVG('M5 6h10v10z' + input, options).toPathData(options), square + output);
+        }
+    });
+
     it('should accept integer or correct fallback for decimalPlaces backwards compatibility', function() {
         const expectedResult = 'M0.58 0.75L1.76-1.25';
         const expectedResult2 = 'M0.575 0.750L1.757-1.254';
