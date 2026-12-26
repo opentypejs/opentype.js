@@ -168,13 +168,22 @@ Path.prototype.fromSVG = function(pathData, options = {}) {
         });
     }
 
-    function makeRelative(buffer) {
-        if (!this.commands.length) {
-            return buffer;
+    // The current point is the end of the last command. Closing a subpath moves it back to the subpath's start.
+    function getCurrentPoint() {
+        let i = this.commands.length - 1;
+        if (i >= 0 && this.commands[i].type === 'Z') {
+            while (i > 0 && this.commands[i].type !== 'M') {
+                i--;
+            }
         }
-        const lastCommand = this.commands[this.commands.length - 1];
+        const command = this.commands[i] || {};
+        return { x: command.x || 0, y: command.y || 0 };
+    }
+
+    function makeRelative(buffer) {
+        const currentPoint = getCurrentPoint.apply(this);
         for (let i = 0; i < buffer.length; i++) {
-            buffer[i] += lastCommand[i & 1 ? 'y' : 'x'];
+            buffer[i] += currentPoint[i & 1 ? 'y' : 'x'];
         }
         return buffer;
     }
@@ -195,8 +204,7 @@ Path.prototype.fromSVG = function(pathData, options = {}) {
             parsedBuffer = makeRelative.apply(this, [parsedBuffer]);
         }
 
-        const currentX = this.commands.length ? this.commands[this.commands.length - 1].x || 0 : 0;
-        const currentY = this.commands.length ? this.commands[this.commands.length - 1].y || 0 : 0;
+        const { x: currentX, y: currentY } = getCurrentPoint.apply(this);
 
         switch (commandType) {
             case 'M':
@@ -210,7 +218,7 @@ Path.prototype.fromSVG = function(pathData, options = {}) {
                 for (let i = 0; i < parsedBuffer.length; i++) {
                     let offset = 0;
                     if (relative) {
-                        offset = this.commands.length ? (this.commands[this.commands.length - 1].y || 0) : 0;
+                        offset = getCurrentPoint.apply(this).y;
                     }
                     this.lineTo(currentX, parsedBuffer[i] + offset);
                 }
@@ -220,7 +228,7 @@ Path.prototype.fromSVG = function(pathData, options = {}) {
                 for (let i = 0; i < parsedBuffer.length; i++) {
                     let offset = 0;
                     if (relative) {
-                        offset = this.commands.length ? (this.commands[this.commands.length - 1].x || 0) : 0;
+                        offset = getCurrentPoint.apply(this).x;
                     }
                     this.lineTo(parsedBuffer[i] + offset, currentY);
                 }
