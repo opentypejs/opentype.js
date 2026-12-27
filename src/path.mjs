@@ -179,6 +179,15 @@ Path.prototype.fromSVG = function(pathData, options = {}) {
         return buffer;
     }
 
+    // Resolve each group against the endpoint of the preceding segment.
+    const addSegments = (values, relative, size, first, next = first) => {
+        for (let i = 0; i < values.length; i += size) {
+            const args = values.length === size ? values : values.slice(i, i + size);
+            const draw = i === 0 ? first : next;
+            draw.apply(this, relative ? makeRelative.call(this, args) : args);
+        }
+    };
+
     function applyCommand() {
         // ignore empty commands
         if (command.type === undefined) {
@@ -186,24 +195,21 @@ Path.prototype.fromSVG = function(pathData, options = {}) {
         }
         const commandType = command.type.toUpperCase();
         const relative = commandType !== 'Z' && command.type.toUpperCase() !== command.type;
-        let parsedBuffer = parseBuffer(buffer);
+        const parsedBuffer = parseBuffer(buffer);
         buffer = [''];
         if (!parsedBuffer.length && commandType !== 'Z') {
             return;
         }
-        if (relative && commandType !== 'H' && commandType !== 'V') {
-            parsedBuffer = makeRelative.apply(this, [parsedBuffer]);
-        }
-
         const currentX = this.commands.length ? this.commands[this.commands.length - 1].x || 0 : 0;
         const currentY = this.commands.length ? this.commands[this.commands.length - 1].y || 0 : 0;
 
         switch (commandType) {
             case 'M':
-                this.moveTo(...parsedBuffer);
+                // Extra pairs after a moveto are implicit lineto commands.
+                addSegments(parsedBuffer, relative, 2, this.moveTo, this.lineTo);
                 break;
             case 'L':
-                this.lineTo(...parsedBuffer);
+                addSegments(parsedBuffer, relative, 2, this.lineTo);
                 break;
             case 'V':
                 // multiple values interpreted as consecutive commands
@@ -226,10 +232,10 @@ Path.prototype.fromSVG = function(pathData, options = {}) {
                 }
                 break;
             case 'C':
-                this.bezierCurveTo(...parsedBuffer);
+                addSegments(parsedBuffer, relative, 6, this.bezierCurveTo);
                 break;
             case 'Q':
-                this.quadraticCurveTo(...parsedBuffer);
+                addSegments(parsedBuffer, relative, 4, this.quadraticCurveTo);
                 break;
             case 'Z':
                 if (this.commands.length < 1 || this.commands[this.commands.length - 1].type !== 'Z') {
