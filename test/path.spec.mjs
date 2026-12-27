@@ -175,6 +175,17 @@ describe('path.mjs', function() {
         assert.equal(emptyPath.toSVG(), '<path d="" stroke="#0000ff" stroke-width="2"/>');
     });
     
+    it('should include the extremum of a quadratic curve in the bounding box', function() {
+        const path = new Path();
+        path.moveTo(0, 0);
+        path.quadraticCurveTo(50, -50, 100, 100);
+        const box = path.getBoundingBox();
+        assert.equal(box.x1, 0);
+        assert.ok(Math.abs(box.y1 - -12.5) < 1e-9, `expected y1 to be -12.5, got ${box.y1}`);
+        assert.equal(box.x2, 100);
+        assert.equal(box.y2, 100);
+    });
+
     it('should apply fill and stroke for toDOMElement()', function() {
         // in browser context these wouldn't be undefined, but we're only mocking it
         assert.equal(emptyPath.toDOMElement().getAttribute('fill'), undefined);
