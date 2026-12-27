@@ -12,6 +12,7 @@ import { SVGImageManager } from './svgimages.mjs';
 import { VariationManager } from './variation.mjs';
 import HintingTrueType from './hintingtt.mjs';
 import Bidi from './bidi.mjs';
+import { isLatinVariant } from './features/latn/latinVariants.mjs';
 import { applyPaintType } from './tables/cff.mjs';
 
 function createDefaultNamesInfo(options) {
@@ -213,13 +214,14 @@ Font.prototype.charToGlyph = function(c) {
  * Update features
  * @param {any} options features options
  */
-Font.prototype.updateFeatures = function (options) {
+Font.prototype.updateFeatures = function (options = {}) {
     // TODO: update all features options not only 'latn'.
     return this.defaultRenderOptions.features.map(feature => {
         if (feature.script === 'latn') {
+            const variants = Object.keys(options).filter(tag => options[tag] && isLatinVariant(tag));
             return {
                 script: 'latn',
-                tags: feature.tags.filter(tag => options[tag])
+                tags: feature.tags.filter(tag => options[tag]).concat(variants)
             };
         } else {
             return feature;

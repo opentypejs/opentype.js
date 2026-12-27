@@ -626,6 +626,7 @@ FeatureQuery.prototype.getLookupMethod = function(lookupTable, subtable) {
  * @param {string} tag feature tag
  * @param {string} script feature script
  * @param {ContextParams} contextParams context params
+ * @param {Object} [lookup] restrict the feature to one of its lookup tables
  */
 
 /**
@@ -643,7 +644,8 @@ FeatureQuery.prototype.lookupFeature = function (query) {
         `doesn't support feature '${query.tag}' ` +
         `for script '${query.script}'.`
     );
-    const lookups = this.getFeatureLookups(feature);
+    // A caller combining features can schedule one lookup at a time in LookupList order.
+    const lookups = query.lookup ? [query.lookup] : this.getFeatureLookups(feature);
     const substitutions = [].concat(contextParams.context);
     for (let l = 0; l < lookups.length; l++) {
         const lookupTable = lookups[l];

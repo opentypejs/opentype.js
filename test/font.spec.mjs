@@ -120,6 +120,92 @@ describe('font.mjs', function() {
     });
 
     describe('stringToGlyphIndexes', function() {
+        it('enables individual stylistic sets for letters, accents and numbers', function() {
+            const source = loadSync('./test/fonts/SourceSansPro-Regular.otf');
+            const text = 'laàgI0';
+            const original = [39, 28, 228, 34, 10, 467];
+            assert.deepEqual(source.stringToGlyphIndexes(text), original);
+            const features = { ss05: true, ss04: true, ss03: true, ss02: true, ss01: true };
+            assert.deepEqual(source.stringToGlyphIndexes(text, { features }), [456, 425, 426, 448, 413, 853]);
+            assert.deepEqual(source.stringToGlyphIndexes(text, {
+                features: { ss01: true, ss02: false, ss20: true }
+            }), [456, 28, 228, 34, 10, 467]);
+            assert.deepEqual(source.stringToGlyphIndexes(text), original);
+        });
+
+        it('applies Latin small caps separately and together through forEachGlyph', function() {
+            const fira = loadSync('./test/fonts/FiraSansOT-Medium.otf');
+            assert.deepEqual(fira.stringToGlyphIndexes('aA', {features: {smcp: true}}), [859, 36]);
+            assert.deepEqual(fira.stringToGlyphIndexes('aA', {features: {c2sc: true}}), [68, 859]);
+            const indexes = [];
+            fira.forEachGlyph('aAfi', 0, 0, 24, {
+                features: { liga: true, smcp: true, c2sc: true }
+            }, glyph => indexes.push(glyph.index));
+            assert.deepEqual(indexes, [859, 859, 864, 867]);
+        });
+
+        it('follows the font lookup order and only runs shared lookups once', function() {
+            font.substitution.add('ss01', { sub: 1, by: 2 });
+            font.substitution.add('ss01', { sub: 2, by: 3 });
+            font.substitution.add('ss20', { sub: 2, by: 4 });
+            const gsub = font.tables.gsub;
+            gsub.features[1].feature.lookupListIndexes.unshift(0);
+            const features = { ss20: true, ss01: true };
+            assert.deepEqual(font.stringToGlyphIndexes('fi', { features }), [4, 3]);
+        });
+
+        it('runs a stylistic set after a ligature without reviving deleted glyphs', function() {
+            font.substitution.add('liga', { sub: [1, 2], by: 4 });
+            font.substitution.add('ss01', { sub: 4, by: 5 });
+            font.substitution.add('ss01', { sub: 2, by: 3 });
+            const features = { ss01: true, liga: true };
+            assert.deepEqual(font.stringToGlyphIndexes('fii', { features }), [5, 3]);
+            assert.deepEqual(font.stringToGlyphIndexes('fi', {features: { liga: false, ss01: true }}), [1, 3]);
+
+            // A second ligature lookup must see the result of the stylistic set.
+            const gsub = font.tables.gsub;
+            gsub.lookups.push({
+                lookupType: 4,
+                subtables: [{
+                    substFormat: 1,
+                    coverage: { format: 1, glyphs: [5] },
+                    ligatureSets: [[{ ligGlyph: 4, components: [3] }]]
+                }]
+            });
+            gsub.features.find(f => f.tag === 'liga').feature.lookupListIndexes.push(2);
+            assert.deepEqual(font.stringToGlyphIndexes('fii', { features }), [4]);
+        });
+
+        it('skips invalid set tags and leaves other scripts alone', function() {
+            font.substitution.add('ss00', { sub: 1, by: 3 });
+            font.substitution.add('ss21', { sub: 2, by: 4 });
+            assert.deepEqual(font.stringToGlyphIndexes('fi', {
+                features: {ss00: true, ss21: true}
+            }), [1, 2]);
+            const roboto = loadSync('./test/fonts/Roboto-Black.ttf');
+            // Roboto also lists a Greek alpha substitution under latn.
+            assert.deepEqual(roboto.stringToGlyphIndexes('gα', {
+                features: {ss01: true, ss02: true}
+            }), [553, 187]);
+        });
+
+        it('supports extension-wrapped single substitutions, including delta format', function() {
+            font.substitution.add('ss01', { sub: 1, by: 2 });
+            font.tables.gsub.lookups[0] = {
+                lookupType: 7,
+                subtables: [{
+                    substFormat: 1,
+                    lookupType: 1,
+                    extension: {
+                        substFormat: 1,
+                        coverage: { format: 1, glyphs: [1] },
+                        deltaGlyphId: 2
+                    }
+                }]
+            };
+            assert.deepEqual(font.stringToGlyphIndexes('fi', {features: {ss01: true}}), [3, 2]);
+        });
+
         it('must support standard ligatures', function() {
             assert.deepEqual(font.stringToGlyphIndexes('fi'), [fGlyph.index, iGlyph.index]);
             font.substitution.add('liga', { sub: [1, 1, 2], by: 5 });

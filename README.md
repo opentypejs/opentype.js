@@ -207,12 +207,24 @@ Options is an optional _{GlyphRenderOptions}_ object containing:
 * `language`: language system used to determine which features to apply (default: `"dflt"`)
 * `kerning`: if true takes kerning information into account (default: `true`)
 * `features`: an object with [OpenType feature tags](https://docs.microsoft.com/en-us/typography/opentype/spec/featuretags) as keys, and a boolean value to enable each feature.
-Currently only ligature features `"liga"` and `"rlig"` are supported (default: `true`).
+In addition to the ligature features `"liga"` and `"rlig"`, Latin text supports
+stylistic sets `"ss01"` through `"ss20"`, small caps from lowercase (`"smcp"`)
+and small caps from capitals (`"c2sc"`). These variants are off by default.
 * `hinting`: if true uses TrueType font hinting if available (default: `false`).
 * `colorFormat`: the format colors are converted to for rendering (default: `"hexa"`). Can be `"rgb"`/`"rgba"` for `rgb()`/`rgba()` output, `"hex"`/`"hexa"` for 6/8 digit hex colors, or `"hsl"`/`"hsla"` for `hsl()`/`hsla()` output. `"bgra"` outputs an object with r, g, b, a keys (r/g/b from 0-255, a from 0-1). `"raw"` outputs an integer as used in the CPAL table.
 * `fill`: font color, the color used to render each glyph (default: `"black"`)
 
 _**Note:** there is also `Font.getPaths()` with the same arguments, which returns a list of Paths._
+
+For example, to use the first stylistic set together with standard ligatures:
+
+```js
+const path = font.getPath('ag', 0, 0, 48, { features: { ss01: true, liga: true } });
+```
+
+Variant glyphs come from the font's single substitutions (GSUB type 1,
+including extensions). Missing sets are ignored. To set a whole word in small
+caps, enable both `smcp` and `c2sc`.
 
 #### `Font.draw(ctx, text, x, y, fontSize, options)`
 Create a Path that represents the given text.
@@ -225,7 +237,7 @@ Create a Path that represents the given text.
 Options is an optional object containing:
 * `kerning`: if `true`, takes kerning information into account (default: `true`)
 * `features`: an object with [OpenType feature tags](https://docs.microsoft.com/en-us/typography/opentype/spec/featuretags) as keys, and a boolean value to enable each feature.
-Currently only ligature features `"liga"` and `"rlig"` are supported (default: `true`).
+The supported tags are the same as for `Font.getPath()`.
 * `hinting`: if true uses TrueType font hinting if available (default: `false`).
 
 #### `Font.drawPoints(ctx, text, x, y, fontSize, options)`

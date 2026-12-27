@@ -13,6 +13,7 @@ import ccmpReplacementCheck from './features/ccmp/contextCheck/ccmpReplacement.m
 import ccmpReplacement from './features/ccmp/ccmpReplacementLigatures.mjs';
 import latinWordCheck from './features/latn/contextCheck/latinWord.mjs';
 import latinLigature from './features/latn/latinLigatures.mjs';
+import { isLatinVariant, latinLookups, applyVariant } from './features/latn/latinVariants.mjs';
 import thaiWordCheck from './features/thai/contextCheck/thaiWord.mjs';
 import thaiGlyphComposition from './features/thai/thaiGlyphComposition.mjs';
 import thaiLigatures from './features/thai/thaiLigatures.mjs';
@@ -190,15 +191,24 @@ function applyArabicRequireLigatures() {
 }
 
 /**
- * Apply required arabic ligatures
+ * Apply Latin substitutions in the font's lookup order.
  */
-function applyLatinLigatures() {
-    if (!this.hasFeatureEnabled('latn', 'liga')) return;
+function applyLatinFeatures() {
+    const tags = this.featuresTags.latn || [];
+    const variants = tags.some(isLatinVariant);
+    if (!variants && !tags.includes('liga')) return;
     checkGlyphIndexStatus.call(this);
     const ranges = this.tokenizer.getContextRanges('latinWord');
-    for(let i = 0; i < ranges.length; i++) {
-        const range = ranges[i];
-        latinLigature.call(this, range);
+    if (!variants) {
+        for (const range of ranges) latinLigature.call(this, range);
+        return;
+    }
+    for (const { tag, lookup } of latinLookups(this.query, tags)) {
+        if (tag === 'liga') {
+            for (const range of ranges) latinLigature.call(this, range, lookup);
+        } else {
+            applyVariant(this.query, this.tokenizer.tokens, tag, lookup);
+        }
     }
 }
 
@@ -247,7 +257,7 @@ Bidi.prototype.applyFeaturesToContexts = function () {
         applyArabicRequireLigatures.call(this);
     }
     if (this.checkContextReady('latinWord')) {
-        applyLatinLigatures.call(this);
+        applyLatinFeatures.call(this);
     }
     if (this.checkContextReady('arabicSentence')) {
         reverseArabicSentences.call(this);
