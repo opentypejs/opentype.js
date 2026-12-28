@@ -139,6 +139,25 @@ describe('tables/cff.mjs', function () {
         ] );
     });
 
+    it('reads glyph outlines from a static CFF2 table without a VariationStore', function() {
+        const data =
+            '02 00 05 00 05 ' + // Header
+            'A8 0C 24 99 11 ' + // Top DICT: FDArray at 29, CharStrings at 14
+            '00 00 00 00 ' + // Empty Global Subrs
+            '00 00 00 01 01 01 09 ' + // CharStrings INDEX
+            '8B 8B 15 BD 8B 8B BD 05 ' + // rmoveto (0, 0), rlineto (50, 0), (0, 50)
+            '00 00 00 01 01 01 04 8E B2 12 ' + // FDArray: Private DICT at 39
+            '8B 0C 0B'; // BlueFuzz
+        const font = { tables: { maxp: { version: 0.5, numGlyphs: 1 } } };
+        cff.parse(unhex(data), 0, font, {});
+
+        assert.deepEqual(font.glyphs.get(0).path.commands, [
+            { type: 'M', x: 0, y: 0 },
+            { type: 'L', x: 50, y: 0 },
+            { type: 'L', x: 50, y: 50 }
+        ]);
+    });
+
     it('can handle standard encoding accented characters via endchar', function() {
         const font = loadSync('./test/fonts/AbrilFatface-Regular.otf', { lowMemory: true });
         const glyph13 = font.glyphs.get(13); // the semicolon is combined of comma and period
