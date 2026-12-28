@@ -57,6 +57,10 @@ export class SVGImageManager {
      * @returns {SVGImageCacheEntry | undefined}
      */
     getOrCreateSvgImageCacheEntry(glyphIndex) {
+        // Rendering SVG glyphs needs browser DOM APIs. Elsewhere, return
+        // undefined so callers fall back to the glyph outlines.
+        if (typeof DOMParser === 'undefined' || typeof document === 'undefined' || typeof Image === 'undefined') return;
+
         const svg = this.font.tables.svg;
         if (svg === undefined) return;
 
