@@ -125,6 +125,25 @@ describe('featureQuery.mjs', function() {
             const substitutions = lookup(contextParams);
             assert.deepEqual(substitutions, [1348]);
         });
+        it('should apply a nested single substitution format 1 - chaining context substitution format 3 (63)', function () {
+            const font = loadSync('./test/fonts/Changa-VariableFont_wght.ttf');
+            const dotless = font.charToGlyphIndex('\u0131');
+            const acute = font.charToGlyphIndex('\u0301');
+            assert.deepEqual(font.stringToGlyphIndexes('i\u0301'), [dotless, acute]);
+        });
+        it('should substitute at the sequence index - chaining context substitution format 3 (63)', function () {
+            const single = { lookupType: 1, subtables: [{ substFormat: 1, coverage: { format: 1, glyphs: [1] }, deltaGlyphId: 9 }] };
+            const chaining = { lookupType: 6, subtables: [{
+                substFormat: 3,
+                backtrackCoverage: [],
+                inputCoverage: [{ format: 1, glyphs: [1] }, { format: 1, glyphs: [1] }],
+                lookaheadCoverage: [],
+                lookupRecords: [{ sequenceIndex: 1, lookupListIndex: 0 }]
+            }] };
+            const nested = new FeatureQuery({ tables: { gsub: { lookups: [single, chaining] } } });
+            const lookup = nested.getLookupMethod(chaining, chaining.subtables[0]);
+            assert.deepEqual(lookup(new ContextParams([1, 1], 0)), [1, 10]);
+        });
         it('should find a substitute - required ligature substitution format 1 (41)', function () {
             /** arab */
             const initFeature = query.arabic.getFeature({tag: 'rlig', script: 'arab'});
