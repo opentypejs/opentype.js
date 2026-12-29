@@ -161,6 +161,21 @@ describe('path.mjs', function() {
         assert.equal(path.toPathData(), expectedPath);
     });
     
+    it('should parse adjacent decimal coordinates in SVG paths', function() {
+        const path = Path.fromSVG('M 0.6.5L-.5.25l.25.5Q1.2.3.4-.5', {flipY: false});
+        assert.deepStrictEqual(path.commands, [
+            { type: 'M', x: 0.6, y: 0.5 },
+            { type: 'L', x: -0.5, y: 0.25 },
+            { type: 'L', x: -0.25, y: 0.75 },
+            { type: 'Q', x1: 1.2, y1: 0.3, x: 0.4, y: -0.5 }
+        ]);
+    });
+
+    it('should still reject an extra decimal point without digits', function() {
+        assert.throws(() => Path.fromSVG('M1.5..2'), /Unexpected character: \./);
+        assert.throws(() => Path.fromSVG('M1.5.'), /Unexpected character: \./);
+    });
+
     it('should apply fill and stroke for toSVG()', function() {
         assert.equal(emptyPath.toSVG(), '<path d=""/>');
         emptyPath.fill = '#ffaa00';
