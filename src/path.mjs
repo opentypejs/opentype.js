@@ -285,10 +285,15 @@ Path.prototype.fromSVG = function(pathData, options = {}) {
         } else if (' ,\t\n\r\f\v'.indexOf(token) > -1) {
             buffer.push('');
         } else if (token === '.') {
-            if (!command.type || lastBuffer.indexOf(token) > -1) {
+            if (!command.type) {
                 isUnexpected = true;
-            } else {
+            } else if (lastBuffer.indexOf(token) === -1) {
                 buffer[buffer.length - 1] += token;
+            } else if (number.includes(pathData[i - 1]) && number.includes(pathData[i + 1])) {
+                // In '0.6.5' the second decimal point starts the next coordinate.
+                buffer.push(token);
+            } else {
+                isUnexpected = true;
             }
         } else {
             isUnexpected = true;
