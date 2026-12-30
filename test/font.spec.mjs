@@ -120,6 +120,18 @@ describe('font.mjs', function() {
     });
 
     describe('stringToGlyphIndexes', function() {
+        it('inserts a dotted circle before the last character of invalid Devanagari clusters', function() {
+            font.encoding.charToGlyphIndex = c => c.codePointAt(0);
+            assert.deepEqual(font.stringToGlyphIndexes('\u0905\u0946'), [0x0905, 0x25CC, 0x0946]);
+            assert.deepEqual(font.stringToGlyphIndexes('\u0930\u094D\u0907\u0915\u0946\u0909\u0941'),
+                [0x0930, 0x094D, 0x25CC, 0x0907, 0x0915, 0x0946, 0x0909, 0x25CC, 0x0941]);
+        });
+
+        it('leaves invalid Devanagari clusters alone when the font lacks a dotted circle', function() {
+            font.encoding.charToGlyphIndex = c => c === '\u25CC' ? 0 : c.codePointAt(0);
+            assert.deepEqual(font.stringToGlyphIndexes('\u0905\u0946'), [0x0905, 0x0946]);
+        });
+
         it('must support standard ligatures', function() {
             assert.deepEqual(font.stringToGlyphIndexes('fi'), [fGlyph.index, iGlyph.index]);
             font.substitution.add('liga', { sub: [1, 1, 2], by: 5 });

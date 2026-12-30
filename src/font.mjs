@@ -227,6 +227,10 @@ Font.prototype.updateFeatures = function (options) {
     });
 };
 
+// Match up to (but not including) the final character of each invalid Devanagari sequence.
+// https://github.com/harfbuzz/harfbuzz/blob/15.2.0/src/ms-use/IndicShapingInvalidCluster.txt#L11-L32
+const invalidDevanagariPrefix = /\u0905(?=[\u093A\u093B\u093E\u0945\u0946\u0949-\u094C\u094F\u0956\u0957])|\u0906(?=[\u093A\u0945-\u0948])|\u0909(?=\u0941)|\u090F(?=[\u0945-\u0947])|\u0930\u094D(?=\u0907)/g;
+
 /**
  * Convert the given text to a list of Glyph indexes.
  * Note that there is no strict one-to-one mapping between characters and
@@ -249,6 +253,10 @@ Font.prototype.stringToGlyphIndexes = function(s, options) {
         this.defaultRenderOptions.features;
 
     bidi.applyFeatures(this, features);
+
+    if (typeof s === 'string' && s.search(invalidDevanagariPrefix) !== -1 && this.hasChar('\u25CC')) {
+        s = s.replace(invalidDevanagariPrefix, '$&\u25CC');
+    }
 
     return bidi.getTextGlyphs(s);
 };
