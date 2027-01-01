@@ -1,5 +1,6 @@
 import assert from 'assert';
 import Font from '../../src/font.mjs';
+import { Glyph, Path, parse } from '../../src/opentype.mjs';
 import name from '../../src/tables/name.mjs';
 import sfnt from '../../src/tables/sfnt.mjs';
 import { encode } from '../../src/types.mjs';
@@ -33,6 +34,20 @@ describe('tables/sfnt.mjs', function () {
             const sfnt_table = sfnt.fontToTable(font);
             assert.ok(sfnt_table);
             assert.equal(sfnt_table.tableName, 'sfnt');
+        });
+
+        it('should write the bounding box of the glyphs as the CFF FontBBox', ()=>{
+            const path = new Path();
+            path.moveTo(-20, -150);
+            path.lineTo(700, -150);
+            path.lineTo(700, 820);
+            path.close();
+            const boxFont = new Font({...defaultFont, glyphs: [
+                new Glyph({name: '.notdef', advanceWidth: 650, path: new Path()}),
+                new Glyph({name: 'A', unicode: 65, advanceWidth: 600, path})
+            ]});
+            const parsedFont = parse(boxFont.toArrayBuffer());
+            assert.deepEqual(parsedFont.tables.cff.topDict.fontBBox, [-20, -150, 700, 820]);
         });
 
         it('should set default values when no name values are set', ()=>{
