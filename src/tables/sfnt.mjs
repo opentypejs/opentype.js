@@ -345,7 +345,7 @@ function fontToSfntTable(font) {
         weightName: englishStyleName,
         postScriptName: postScriptName,
         unitsPerEm: font.unitsPerEm,
-        fontBBox: [0, globals.yMin, globals.ascender, globals.advanceWidthMax],
+        fontBBox: [globals.xMin, globals.yMin, globals.xMax, globals.yMax],
         topDict: font.tables.cff && font.tables.cff.topDict || {}
     });
 
